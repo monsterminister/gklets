@@ -915,6 +915,96 @@ final class PeekVeil: NSWindow {
     }
 }
 
+// MARK: - "Neues Nurdlet" dialog
+
+/// Form shown inside an NSAlert: name, command, interval and a "try it" preview.
+@MainActor
+final class NewNurdletForm: NSView, NSTextFieldDelegate {
+    let nameField = NSTextField()
+    let commandField = NSTextField()
+    let intervalField = NSTextField()
+    private let preview = NSTextField(wrappingLabelWithString: "")
+    private let tryButton = NSButton()
+    weak var createButton: NSButton?
+    private let shell: String, path: String
+
+    init(shell: String, path: String) {
+        self.shell = shell
+        self.path = path
+        let W: CGFloat = 400, H: CGFloat = 214
+        super.init(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let labelW: CGFloat = 92, fieldX = labelW + 8, fieldW = W - fieldX
+
+        func row(_ title: String, _ field: NSTextField, y: CGFloat, placeholder: String) {
+            let l = NSTextField(labelWithString: title)
+            l.alignment = .right
+            l.frame = NSRect(x: 0, y: y + 3, width: labelW, height: 17)
+            addSubview(l)
+            field.placeholderString = placeholder
+            field.frame = NSRect(x: fieldX, y: y, width: fieldW, height: 22)
+            addSubview(field)
+        }
+        // NSView is not flipped: y counts from the bottom
+        row("Name:", nameField, y: H - 24, placeholder: "z. B. Festplatte")
+        row("Befehl:", commandField, y: H - 54, placeholder: "z. B. df -h /")
+        row("Intervall (s):", intervalField, y: H - 84, placeholder: "60")
+        intervalField.stringValue = "60"
+        intervalField.frame.size.width = 70
+        commandField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        commandField.delegate = self
+
+        tryButton.title = "Ausprobieren"
+        tryButton.bezelStyle = .rounded
+        tryButton.target = self
+        tryButton.action = #selector(tryCommand)
+        tryButton.frame = NSRect(x: fieldX + 80, y: H - 86, width: 130, height: 26)
+        tryButton.isEnabled = false
+        addSubview(tryButton)
+
+        let box = NSBox(frame: NSRect(x: 0, y: 0, width: W, height: H - 96))
+        box.boxType = .custom
+        box.borderColor = .separatorColor
+        box.fillColor = NSColor.black.withAlphaComponent(0.06)
+        box.cornerRadius = 6
+        box.contentViewMargins = NSSize(width: 8, height: 6)
+        preview.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        preview.textColor = .secondaryLabelColor
+        preview.stringValue = "Mit „Ausprobieren“ siehst du hier die Ausgabe des Befehls."
+        preview.lineBreakMode = .byWordWrapping
+        preview.frame = box.contentView!.bounds
+        preview.autoresizingMask = [.width, .height]
+        box.contentView?.addSubview(preview)
+        addSubview(box)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    var command: String { commandField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var name: String {
+        let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return n.isEmpty ? "Neues Nurdlet" : n
+    }
+    var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
+
+    func controlTextDidChange(_ obj: Notification) {
+        tryButton.isEnabled = !command.isEmpty
+        createButton?.isEnabled = !command.isEmpty
+    }
+
+    @objc private func tryCommand() {
+        preview.stringValue = "läuft …"
+        runShell(command, shell: shell, path: path, timeout: 10) { [weak self] out in
+            guard let self else { return }
+            let lines = out.split(separator: "\n", omittingEmptySubsequences: false)
+            let shown = lines.prefix(7).joined(separator: "\n") + (lines.count > 7 ? "\n…" : "")
+            let plain = sgrRegex.stringByReplacingMatches(in: shown, range: NSRange(shown.startIndex..., in: shown), withTemplate: "")
+            self.preview.textColor = .labelColor
+            self.preview.lineBreakMode = .byClipping   // keep columns of command output aligned
+            self.preview.stringValue = plain.isEmpty ? "(keine Ausgabe)" : plain
+        }
+    }
+}
+
 // MARK: - Menu bar icon
 
 /// The app icon in miniature: a window with a ">_" prompt and a small bar chart.
@@ -1018,6 +1108,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dnc.addObserver(forName: Notification.Name("at.local.nurdlets.peek"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.peekNow() }
+        }
+        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.new"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.newNurdlet() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -1262,6 +1355,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let edit = item(editing ? "Bearbeiten beenden" : "Bearbeitungsmodus (verschieben/Größe)", #selector(toggleEditing), "e")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
+        menu.addItem(item("Neues Nurdlet …", #selector(newNurdlet), "n"))
         menu.addItem(item("Alle aktualisieren", #selector(refreshAll), "r"))
         menu.addItem(item("Konfiguration neu laden", #selector(reload), "l"))
         menu.addItem(.separator())
@@ -1359,6 +1453,79 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             alert("Autostart", "LaunchAgent konnte nicht angelegt werden: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: New Nurdlet
+
+    @objc func newNurdlet() {
+        endPeek()
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Neues Nurdlet"
+        alert.informativeText = "Zeigt die Ausgabe eines Shell-Befehls auf dem Schreibtisch an. Position und Größe legst du danach mit der Maus fest."
+        let create = alert.addButton(withTitle: "Anlegen")
+        alert.addButton(withTitle: "Abbrechen")
+        create.isEnabled = false
+        let form = NewNurdletForm(shell: shell, path: searchPath)
+        form.createButton = create
+        alert.accessoryView = form
+        alert.window.initialFirstResponder = form.nameField
+        guard alert.runModal() == .alertFirstButtonReturn, !form.command.isEmpty else { return }
+        let name = form.name, command = form.command, interval = form.interval
+        // run once to size the new Nurdlet to its output
+        runShell(command, shell: shell, path: searchPath, timeout: 10) { [weak self] out in
+            self?.addNurdlet(name: name, command: command, interval: interval, sample: out)
+        }
+    }
+
+    /// Appends the new Nurdlet to config.json (comments preserved), reloads and opens edit mode with it selected.
+    func addNurdlet(name: String, command: String, interval: Double, sample: String) {
+        let plain = sgrRegex.stringByReplacingMatches(in: sample, range: NSRange(sample.startIndex..., in: sample), withTemplate: "")
+        let lines = plain.split(separator: "\n", omittingEmptySubsequences: false)
+        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let charW = ("M" as NSString).size(withAttributes: [.font: font]).width
+        let lineH = ceil(font.ascender - font.descender + font.leading) + 1
+        let cols = lines.map(\.count).max() ?? 20
+        let width = min(max(Double(CGFloat(cols) * charW) + 24, 200), 900).rounded()
+        let height = min(max(Double(CGFloat(max(lines.count, 1)) * lineH) + 24, 44), 700).rounded()
+
+        let c = NurdletConfig(name: name, command: command, interval: interval,
+                              x: 0, y: 0, width: width, height: height, anchor: Anchor.center.rawValue,
+                              fontSize: 13, color: "#FFFFFFCC", background: "#00000055",
+                              cornerRadius: 10, padding: 10)
+        let fields = [
+            "\"name\": \(JSONLiteral.string(name))",
+            "\"command\": \(JSONLiteral.string(command))",
+            "\"interval\": \(JSONLiteral.number(interval))",
+            "\"anchor\": \"center\"",
+            "\"x\": 0",
+            "\"y\": 0",
+            "\"width\": \(JSONLiteral.number(width))",
+            "\"height\": \(JSONLiteral.number(height))",
+            "\"fontSize\": 13",
+            "\"color\": \"#FFFFFFCC\"",
+            "\"background\": \"#00000055\"",
+            "\"cornerRadius\": 10",
+            "\"padding\": 10",
+        ]
+        appConfig.nurdlets.append(c)
+        let newIndex = appConfig.nurdlets.count - 1
+        if let text = try? String(contentsOf: Paths.config, encoding: .utf8) {
+            var patcher = ConfigPatcher(text)
+            let decoder = JSONDecoder()
+            decoder.allowsJSON5 = true
+            if patcher.appendNurdlet(fields: fields),
+               (try? decoder.decode(AppConfig.self, from: Data(patcher.text.utf8)))?.nurdlets.count == appConfig.nurdlets.count {
+                try? patcher.text.write(to: Paths.config, atomically: true, encoding: .utf8)
+            } else {
+                saveConfig()
+            }
+        } else {
+            saveConfig()
+        }
+        loadConfig(showErrors: true)
+        if !editing { toggleEditing() }
+        if let n = nurdlets.first(where: { $0.index == newIndex }) { select(n) }
     }
 
     // MARK: Peek

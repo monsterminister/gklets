@@ -51,6 +51,31 @@ struct ConfigPatcher {
         return true
     }
 
+    /// Appends a new Nurdlet object to the "nurdlets" list. `fields` are complete
+    /// `"key": value` pairs; indentation follows the existing entries.
+    mutating func appendNurdlet(fields: [String]) -> Bool {
+        let root = skipTrivia(0)
+        guard let top = members(ofObjectAt: root),
+              let list = top.members.first(where: { $0.key == "nurdlets" }),
+              let elements = elements(ofArrayAt: list.valueStart) else { return false }
+
+        let elementIndent = elements.first.map { indentation(before: $0) } ?? "    "
+        let keyIndent = elementIndent + "  "
+        let object = "{\n" + fields.map { keyIndent + $0 }.joined(separator: ",\n") + "\n" + elementIndent + "}"
+
+        if let last = elements.last, let lastEnd = valueEnd(last) {
+            let after = skipTrivia(lastEnd)
+            if after < bytes.count, bytes[after] == UInt8(ascii: ",") {
+                bytes.insert(contentsOf: Array("\n\(elementIndent)\(object),".utf8), at: after + 1)
+            } else {
+                bytes.insert(contentsOf: Array(",\n\(elementIndent)\(object)".utf8), at: lastEnd)
+            }
+        } else {
+            bytes.insert(contentsOf: Array("\n\(elementIndent)\(object)\n  ".utf8), at: list.valueStart + 1)
+        }
+        return true
+    }
+
     // MARK: Structure
 
     private func nurdletObjectStart(index: Int) -> Int? {

@@ -30,6 +30,7 @@ They fade in front of a frosted, slightly darkened screen and go back to the des
   - pick the text alignment inside the Nurdlet (left, center, right)
 
   When you drag a Nurdlet, its anchor is set automatically to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, it shows up on the main screen.
+- **Neues Nurdlet …** – enter a name, a command and an interval, try the command right in the dialog, then place the new Nurdlet with the mouse (it opens in edit mode, sized to its output)
 - Enable/disable individual Nurdlets
 - **Edit config.json …** – changes are picked up automatically within 2 seconds
 - **Launch at login** – installs a LaunchAgent (also restarts Nurdlets if it ever crashes)
@@ -87,8 +88,9 @@ Supported: bold (1), dim (2), italic (3), underline (4), inverse (7), 16 colors 
 swift Tools/nurdlets-ctl.swift edit     # toggle edit mode
 swift Tools/nurdlets-ctl.swift reload   # reload configuration
 swift Tools/nurdlets-ctl.swift peek     # show all Nurdlets
+swift Tools/nurdlets-ctl.swift new      # open the "Neues Nurdlet" dialog
 ```
-These post the distributed notifications `at.local.nurdlets.toggleEdit`, `at.local.nurdlets.reload` and `at.local.nurdlets.peek`, so you can also trigger them from Shortcuts or a keyboard shortcut.
+These post the distributed notifications `at.local.nurdlets.toggleEdit`, `at.local.nurdlets.reload`, `at.local.nurdlets.peek` and `at.local.nurdlets.new`, so you can also trigger them from Shortcuts or a keyboard shortcut.
 
 ## Why it is more stable than GeekTool
 - Commands run asynchronously in the background with a timeout – a hanging script never blocks the app
