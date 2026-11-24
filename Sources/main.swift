@@ -917,51 +917,93 @@ final class PeekVeil: NSWindow {
 
 // MARK: - "Neues Nurdlet" dialog
 
-/// Form shown inside an NSAlert: name, command, interval and a "try it" preview.
+/// Resizable window for creating a Nurdlet: name, multi-line command (grows with the
+/// window), interval and a "try it" preview. Runs modally; `run()` returns true on "Anlegen".
 @MainActor
-final class NewNurdletForm: NSView, NSTextFieldDelegate {
-    let nameField = NSTextField()
-    let commandField = NSTextField()
-    let intervalField = NSTextField()
+final class NewNurdletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
+    private let nameField = NSTextField()
+    private let intervalField = NSTextField()
+    private let commandView: NSTextView
+    private let commandScroll: NSScrollView
     private let preview = NSTextField(wrappingLabelWithString: "")
-    private let tryButton = NSButton()
-    weak var createButton: NSButton?
+    private let tryButton = NSButton(title: "Ausprobieren", target: nil, action: nil)
+    private let createButton = NSButton(title: "Anlegen", target: nil, action: nil)
     private let shell: String, path: String
+    private var accepted = false
 
     init(shell: String, path: String) {
         self.shell = shell
         self.path = path
-        let W: CGFloat = 400, H: CGFloat = 214
-        super.init(frame: NSRect(x: 0, y: 0, width: W, height: H))
-        let labelW: CGFloat = 92, fieldX = labelW + 8, fieldW = W - fieldX
+        commandScroll = NSTextView.scrollableTextView()
+        commandView = commandScroll.documentView as! NSTextView
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 500, height: 450),
+                   styleMask: [.titled, .closable, .resizable],
+                   backing: .buffered, defer: false)
+        title = "Neues Nurdlet"
+        delegate = self
+        isReleasedWhenClosed = false
+        contentMinSize = NSSize(width: 460, height: 420)
+        buildLayout()
+        updateButtons()
+        center()
+    }
 
-        func row(_ title: String, _ field: NSTextField, y: CGFloat, placeholder: String) {
-            let l = NSTextField(labelWithString: title)
+    var name: String {
+        let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return n.isEmpty ? "Neues Nurdlet" : n
+    }
+    var command: String { commandView.string.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
+
+    func run() -> Bool {
+        makeKeyAndOrderFront(nil)
+        makeFirstResponder(nameField)
+        NSApp.runModal(for: self)
+        orderOut(nil)
+        return accepted && !command.isEmpty
+    }
+
+    // MARK: Layout
+
+    private func buildLayout() {
+        let v = NSView()
+        contentView = v
+        func label(_ text: String) -> NSTextField {
+            let l = NSTextField(labelWithString: text)
             l.alignment = .right
-            l.frame = NSRect(x: 0, y: y + 3, width: labelW, height: 17)
-            addSubview(l)
-            field.placeholderString = placeholder
-            field.frame = NSRect(x: fieldX, y: y, width: fieldW, height: 22)
-            addSubview(field)
+            return l
         }
-        // NSView is not flipped: y counts from the bottom
-        row("Name:", nameField, y: H - 24, placeholder: "z. B. Festplatte")
-        row("Befehl:", commandField, y: H - 54, placeholder: "z. B. df -h /")
-        row("Intervall (s):", intervalField, y: H - 84, placeholder: "60")
+        let info = NSTextField(wrappingLabelWithString:
+            "Zeigt die Ausgabe eines Shell-Befehls auf dem Schreibtisch an. Position und Größe legst du danach mit der Maus fest.")
+        info.textColor = .secondaryLabelColor
+        let nameLabel = label("Name:"), cmdLabel = label("Befehl:"), intervalLabel = label("Intervall (s):")
+        nameField.placeholderString = "z. B. Festplatte"
         intervalField.stringValue = "60"
-        intervalField.frame.size.width = 70
-        commandField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        commandField.delegate = self
+        intervalField.delegate = self
+        nameField.delegate = self
 
-        tryButton.title = "Ausprobieren"
-        tryButton.bezelStyle = .rounded
+        // multi-line command editor: monospaced, no smart quotes/dashes (they break shell commands)
+        commandView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        commandView.isRichText = false
+        commandView.isAutomaticQuoteSubstitutionEnabled = false
+        commandView.isAutomaticDashSubstitutionEnabled = false
+        commandView.isAutomaticTextReplacementEnabled = false
+        commandView.isAutomaticSpellingCorrectionEnabled = false
+        commandView.isContinuousSpellCheckingEnabled = false
+        commandView.allowsUndo = true
+        commandView.textContainerInset = NSSize(width: 4, height: 4)
+        commandView.delegate = self
+        commandScroll.borderType = .bezelBorder
+        commandScroll.hasVerticalScroller = true
+        let cmdHint = NSTextField(labelWithString: "Mehrzeilig möglich · Fenster aufziehen für mehr Platz")
+        cmdHint.font = .systemFont(ofSize: 10.5)
+        cmdHint.textColor = .tertiaryLabelColor
+
         tryButton.target = self
         tryButton.action = #selector(tryCommand)
-        tryButton.frame = NSRect(x: fieldX + 80, y: H - 86, width: 130, height: 26)
-        tryButton.isEnabled = false
-        addSubview(tryButton)
+        tryButton.bezelStyle = .rounded
 
-        let box = NSBox(frame: NSRect(x: 0, y: 0, width: W, height: H - 96))
+        let box = NSBox()
         box.boxType = .custom
         box.borderColor = .separatorColor
         box.fillColor = NSColor.black.withAlphaComponent(0.06)
@@ -969,26 +1011,87 @@ final class NewNurdletForm: NSView, NSTextFieldDelegate {
         box.contentViewMargins = NSSize(width: 8, height: 6)
         preview.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         preview.textColor = .secondaryLabelColor
-        preview.stringValue = "Mit „Ausprobieren“ siehst du hier die Ausgabe des Befehls."
         preview.lineBreakMode = .byWordWrapping
+        preview.stringValue = "Mit „Ausprobieren“ siehst du hier die Ausgabe des Befehls."
         preview.frame = box.contentView!.bounds
         preview.autoresizingMask = [.width, .height]
         box.contentView?.addSubview(preview)
-        addSubview(box)
+
+        let cancel = NSButton(title: "Abbrechen", target: self, action: #selector(cancelClicked))
+        cancel.keyEquivalent = "\u{1b}"
+        createButton.target = self
+        createButton.action = #selector(createClicked)
+        createButton.keyEquivalent = "\r"
+
+        let all: [NSView] = [info, nameLabel, nameField, cmdLabel, commandScroll, cmdHint,
+                             intervalLabel, intervalField, tryButton, box, cancel, createButton]
+        all.forEach { $0.translatesAutoresizingMaskIntoConstraints = false; v.addSubview($0) }
+
+        let m: CGFloat = 20, labelW: CGFloat = 92
+        NSLayoutConstraint.activate([
+            info.topAnchor.constraint(equalTo: v.topAnchor, constant: 16),
+            info.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            info.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
+
+            nameLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            nameLabel.widthAnchor.constraint(equalToConstant: labelW),
+            nameField.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 8),
+            nameField.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
+            nameField.topAnchor.constraint(equalTo: info.bottomAnchor, constant: 16),
+            nameLabel.firstBaselineAnchor.constraint(equalTo: nameField.firstBaselineAnchor),
+
+            cmdLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            cmdLabel.widthAnchor.constraint(equalToConstant: labelW),
+            commandScroll.leadingAnchor.constraint(equalTo: nameField.leadingAnchor),
+            commandScroll.trailingAnchor.constraint(equalTo: nameField.trailingAnchor),
+            commandScroll.topAnchor.constraint(equalTo: nameField.bottomAnchor, constant: 10),
+            commandScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
+            cmdLabel.topAnchor.constraint(equalTo: commandScroll.topAnchor, constant: 4),
+            cmdHint.leadingAnchor.constraint(equalTo: commandScroll.leadingAnchor),
+            cmdHint.topAnchor.constraint(equalTo: commandScroll.bottomAnchor, constant: 3),
+
+            intervalLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            intervalLabel.widthAnchor.constraint(equalToConstant: labelW),
+            intervalField.leadingAnchor.constraint(equalTo: nameField.leadingAnchor),
+            intervalField.widthAnchor.constraint(equalToConstant: 70),
+            intervalField.topAnchor.constraint(equalTo: cmdHint.bottomAnchor, constant: 10),
+            intervalLabel.firstBaselineAnchor.constraint(equalTo: intervalField.firstBaselineAnchor),
+            tryButton.leadingAnchor.constraint(equalTo: intervalField.trailingAnchor, constant: 12),
+            tryButton.centerYAnchor.constraint(equalTo: intervalField.centerYAnchor),
+
+            box.topAnchor.constraint(equalTo: intervalField.bottomAnchor, constant: 14),
+            box.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            box.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
+            box.heightAnchor.constraint(equalToConstant: 120),
+
+            createButton.topAnchor.constraint(equalTo: box.bottomAnchor, constant: 16),
+            createButton.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
+            createButton.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -m),
+            createButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 96),
+            cancel.trailingAnchor.constraint(equalTo: createButton.leadingAnchor, constant: -12),
+            cancel.centerYAnchor.constraint(equalTo: createButton.centerYAnchor),
+            cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 96),
+        ])
+        // the command editor takes all extra height when the window is resized
+        commandScroll.setContentHuggingPriority(.defaultLow, for: .vertical)
+        info.setContentCompressionResistancePriority(.required, for: .vertical)
     }
 
-    required init?(coder: NSCoder) { fatalError() }
+    // MARK: Actions
 
-    var command: String { commandField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var name: String {
-        let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return n.isEmpty ? "Neues Nurdlet" : n
-    }
-    var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
-
-    func controlTextDidChange(_ obj: Notification) {
+    private func updateButtons() {
         tryButton.isEnabled = !command.isEmpty
-        createButton?.isEnabled = !command.isEmpty
+        createButton.isEnabled = !command.isEmpty
+    }
+
+    func textDidChange(_ notification: Notification) { updateButtons() }
+    func controlTextDidChange(_ obj: Notification) { updateButtons() }
+
+    /// Tab moves to the next field instead of inserting a tab character.
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.insertTab(_:)) { selectNextKeyView(nil); return true }
+        if selector == #selector(NSResponder.insertBacktab(_:)) { selectPreviousKeyView(nil); return true }
+        return false
     }
 
     @objc private func tryCommand() {
@@ -1003,6 +1106,15 @@ final class NewNurdletForm: NSView, NSTextFieldDelegate {
             self.preview.stringValue = plain.isEmpty ? "(keine Ausgabe)" : plain
         }
     }
+
+    @objc private func createClicked() {
+        guard !command.isEmpty else { return }
+        accepted = true
+        NSApp.stopModal()
+    }
+
+    @objc private func cancelClicked() { NSApp.stopModal() }
+    func windowWillClose(_ notification: Notification) { NSApp.stopModal() }
 }
 
 // MARK: - Menu bar icon
@@ -1460,18 +1572,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func newNurdlet() {
         endPeek()
         NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Neues Nurdlet"
-        alert.informativeText = "Zeigt die Ausgabe eines Shell-Befehls auf dem Schreibtisch an. Position und Größe legst du danach mit der Maus fest."
-        let create = alert.addButton(withTitle: "Anlegen")
-        alert.addButton(withTitle: "Abbrechen")
-        create.isEnabled = false
-        let form = NewNurdletForm(shell: shell, path: searchPath)
-        form.createButton = create
-        alert.accessoryView = form
-        alert.window.initialFirstResponder = form.nameField
-        guard alert.runModal() == .alertFirstButtonReturn, !form.command.isEmpty else { return }
-        let name = form.name, command = form.command, interval = form.interval
+        let panel = NewNurdletPanel(shell: shell, path: searchPath)
+        guard panel.run() else { return }
+        let name = panel.name, command = panel.command, interval = panel.interval
         // run once to size the new Nurdlet to its output
         runShell(command, shell: shell, path: searchPath, timeout: 10) { [weak self] out in
             self?.addNurdlet(name: name, command: command, interval: interval, sample: out)
