@@ -1,0 +1,140 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  Nurdlets configuration – changes are applied automatically within 2 seconds.
+//  This file is JSON with comments (JSON5): // comments and trailing commas are fine.
+//  Nurdlets keeps your comments when it saves positions from edit mode.
+//
+//  Nurdlet fields (only x, y, width and height are required)
+//    name            name shown in the menu
+//    type            "shell" (default) or "image"
+//    enabled         false = hidden (also toggled from the menu)
+//    command         shell command whose output is shown (ANSI colors work)
+//    path            image file or URL, for type "image"
+//    interval        seconds between refreshes, 0 = run once        (default 10)
+//    timeout         seconds before a command is stopped            (default 10)
+//    onClick         command run on click, e.g. "open -b com.apple.iCal"
+//    anchor          topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
+//    x, y            distance from the anchor edges in points (center: offset from the middle)
+//    width, height   size in points
+//    screen          display index, 0 = main display
+//    font            "mono" (default), "system" or a font name such as "Menlo"
+//    fontSize        e.g. 13
+//    fontWeight      "ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy"
+//    color           text color "#RRGGBB" or "#RRGGBBAA" (AA = opacity)  (default white)
+//    background      background color, same format                     (default transparent)
+//    align           text alignment: "left", "center", "right"
+//    shadow          true = soft text shadow
+//    cornerRadius    rounded corners in points
+//    padding         inner margin in points
+//
+//  Tip: position, size, anchor and alignment are easiest to set in edit mode
+//  (right-click the menu bar icon → Bearbeitungsmodus).
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  "shell": "/bin/zsh",   // shell that runs the commands
+  "path": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",   // PATH for all commands (Homebrew included)
+  "peekHotkey": "ctrl+opt+cmd+n",   // shortcut to show all Nurdlets: ctrl/opt/cmd/shift + a–z, 0–9, space, f1–f12; "" = off
+  "peekSeconds": 2,   // how long they stay in front after a tap or click
+  "peekVeil": 0.5,   // frosted background while peeking: 0 = none … 1 = full
+  "nurdlets": [
+    {
+      "name": "Uhr",
+      "command": "date '+%H:%M'",
+      "interval": 5,
+      "onClick": "open -b com.apple.clock",
+      "anchor": "top",
+      "x": 0,
+      "y": 20,
+      "width": 360,
+      "height": 120,
+      "font": "system",
+      "fontSize": 96,
+      "fontWeight": "thin",
+      "color": "#FFFFFFEE",
+      "align": "center",
+      "shadow": true
+    },
+    {
+      "name": "Datum",
+      "command": "LC_ALL=de_AT.UTF-8 date '+%A, %e. %B %Y'",
+      "interval": 60,
+      "onClick": "open -b com.apple.iCal",
+      "anchor": "top",
+      "x": 0,
+      "y": 140,
+      "width": 500,
+      "height": 34,
+      "font": "system",
+      "fontSize": 22,
+      "fontWeight": "light",
+      "color": "#FFFFFFCC",
+      "align": "center",
+      "shadow": true
+    },
+    {
+      "name": "Kalender",
+      "command": "\"{{SCRIPTS}}/calendar.sh\"",
+      "interval": 600,
+      "onClick": "open -b com.apple.iCal",
+      "anchor": "topLeft",
+      "x": 24,
+      "y": 24,
+      "width": 220,
+      "height": 150,
+      "fontSize": 13,
+      "color": "#FFFFFFCC",
+      "background": "#00000055",
+      "cornerRadius": 10,
+      "padding": 10
+    },
+    {
+      "name": "Top CPU",
+      "command": "ps -Aceo pcpu,comm -r | head -8",
+      "interval": 5,
+      "onClick": "open -b com.apple.ActivityMonitor",
+      "anchor": "topLeft",
+      "x": 24,
+      "y": 194,
+      "width": 340,
+      "height": 150,
+      "fontSize": 12,
+      "color": "#FFFFFFCC",
+      "background": "#00000055",
+      "cornerRadius": 10,
+      "padding": 10
+    },
+    {
+      "name": "Sysinfo",
+      "command": "\"{{SCRIPTS}}/sysinfo.sh\"",
+      "interval": 60,
+      "timeout": 15,
+      "onClick": "open -b com.apple.ActivityMonitor",
+      "anchor": "bottomLeft",
+      "x": 24,
+      "y": 24,
+      "width": 710,
+      "height": 250,
+      "fontSize": 13,
+      "color": "#FFFFFFCC",
+      "background": "#00000055",
+      "cornerRadius": 10,
+      "padding": 10
+    },
+    {
+      "name": "Wetter (wttr.in)",
+      "enabled": false,
+      "command": "curl -s --max-time 8 'https://wttr.in/Wien?format=%l:+%c+%t+%w&lang=de'",
+      "interval": 1800,
+      "onClick": "open -b com.apple.weather",
+      "anchor": "topRight",
+      "x": 24,
+      "y": 24,
+      "width": 400,
+      "height": 30,
+      "font": "system",
+      "fontSize": 16,
+      "color": "#FFFFFFCC",
+      "align": "right",
+      "shadow": true
+    }
+  ]
+}

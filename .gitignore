@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# build output (build.sh assembles the app in a temp folder, but just in case)
+build/
+*.app
+
+# backups and local leftovers
+*.bak
+*.before-comments

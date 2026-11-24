@@ -1,0 +1,1475 @@
+// Nurdlets – a lightweight GeekTool successor for macOS
+// Shell and image widgets on the desktop, configured via JSON.
+// Build: ./build.sh
+
+import AppKit
+import Carbon.HIToolbox
+
+// MARK: - Konfiguration
+
+struct NurdletConfig: Codable {
+    var name: String?
+    var type: String?          // "shell" (default) | "image"
+    var enabled: Bool?
+    var command: String?       // shell: command
+    var path: String?          // image: file path or URL
+    var interval: Double?      // seconds, default 10 (0 = run once)
+    var timeout: Double?       // seconds, default 10
+    var x: Double              // distance from the anchor (see anchor)
+    var y: Double
+    var width: Double
+    var height: Double
+    var screen: Int?           // 0 = main display
+    var anchor: String?        // topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
+    var onClick: String?       // shell command run on click, e.g. "open -b com.apple.iCal"
+    var font: String?          // font name, "system" or "mono" (default)
+    var fontSize: Double?
+    var fontWeight: String?    // ultralight, thin, light, regular, medium, semibold, bold, heavy
+    var color: String?         // #RRGGBB or #RRGGBBAA
+    var background: String?
+    var align: String?         // left | center | right
+    var shadow: Bool?
+    var cornerRadius: Double?
+    var padding: Double?
+}
+
+struct AppConfig: Codable {
+    var shell: String?
+    var path: String?
+    var nurdlets: [NurdletConfig]
+    var peekHotkey: String?    // global shortcut to show all Nurdlets, e.g. "ctrl+opt+cmd+n" ("" = off)
+    var peekSeconds: Double?   // how long they stay in front, default 2
+    var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
+}
+
+enum Paths {
+    /// NURDLETS_CONFIG_DIR overrides the folder (for testing a fresh install).
+    static let override = ProcessInfo.processInfo.environment["NURDLETS_CONFIG_DIR"]
+    static let dir = override.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/nurdlets", isDirectory: true)
+    static let config = dir.appendingPathComponent("config.json")
+    static let scripts = dir.appendingPathComponent("scripts", isDirectory: true)
+    static let launchAgent = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/LaunchAgents/at.local.nurdlets.plist")
+}
+
+/// Minimal config used only if the bundled Defaults/config.json is missing.
+let fallbackConfigJSON = #"{ "nurdlets": [] }"#
+
+// MARK: - Verankerung
+
+/// Nine anchor points on the screen. x/y in the config are distances from the matching edge
+/// (for "middle"/"center": the offset from the screen center), measured within the visible area
+/// excluding menu bar and Dock. This keeps a Nurdlet in its corner on every screen size.
+enum Anchor: String, CaseIterable {
+    case topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
+
+    private var idx: Int { Anchor.allCases.firstIndex(of: self)! }
+    var col: Int { idx % 3 }   // 0 left, 1 center, 2 right
+    var row: Int { idx / 3 }   // 0 top, 1 middle, 2 bottom
+    static func at(col: Int, row: Int) -> Anchor { allCases[row * 3 + col] }
+
+    var title: String {
+        ["Links oben", "Mitte oben", "Rechts oben",
+         "Links mittig", "Mitte", "Rechts mittig",
+         "Links unten", "Mitte unten", "Rechts unten"][idx]
+    }
+    var symbol: String {
+        ["arrow.up.left", "arrow.up", "arrow.up.right",
+         "arrow.left", "circle.circle", "arrow.right",
+         "arrow.down.left", "arrow.down", "arrow.down.right"][idx]
+    }
+
+    func frame(x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, in vf: NSRect) -> NSRect {
+        let ox = col == 0 ? vf.minX + x : col == 1 ? vf.midX - w / 2 + x : vf.maxX - w - x
+        let oy = row == 0 ? vf.maxY - y - h : row == 1 ? vf.midY - h / 2 - y : vf.minY + y
+        return NSRect(x: ox, y: oy, width: w, height: h)
+    }
+
+    func offsets(of f: NSRect, in vf: NSRect) -> (x: Double, y: Double) {
+        let x = col == 0 ? f.minX - vf.minX : col == 1 ? f.midX - vf.midX : vf.maxX - f.maxX
+        let y = row == 0 ? vf.maxY - f.maxY : row == 1 ? vf.midY - f.midY : f.minY - vf.minY
+        return (Double(x.rounded()), Double(y.rounded()))
+    }
+
+    /// Anchor of the screen third that contains the center of the Nurdlet.
+    static func nearest(to f: NSRect, in vf: NSRect) -> Anchor {
+        let rx = (f.midX - vf.minX) / vf.width
+        let ry = (vf.maxY - f.midY) / vf.height
+        return at(col: rx < 1.0 / 3 ? 0 : rx > 2.0 / 3 ? 2 : 1,
+                  row: ry < 1.0 / 3 ? 0 : ry > 2.0 / 3 ? 2 : 1)
+    }
+}
+
+/// Keeps a rectangle inside the visible screen area (e.g. after a display change).
+func clamp(_ f: NSRect, to vf: NSRect) -> NSRect {
+    var r = f
+    r.origin.x = min(max(r.minX, vf.minX), max(vf.minX, vf.maxX - r.width))
+    r.origin.y = min(max(r.minY, vf.minY), max(vf.minY, vf.maxY - r.height))
+    return r
+}
+
+// MARK: - Hilfsfunktionen
+
+func parseColor(_ hex: String?, fallback: NSColor) -> NSColor {
+    guard var s = hex?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return fallback }
+    if s.hasPrefix("#") { s.removeFirst() }
+    guard s.count == 6 || s.count == 8, let v = UInt64(s, radix: 16) else { return fallback }
+    let hasAlpha = s.count == 8
+    let r = CGFloat((v >> (hasAlpha ? 24 : 16)) & 0xFF) / 255
+    let g = CGFloat((v >> (hasAlpha ? 16 : 8)) & 0xFF) / 255
+    let b = CGFloat((v >> (hasAlpha ? 8 : 0)) & 0xFF) / 255
+    let a = hasAlpha ? CGFloat(v & 0xFF) / 255 : 1
+    return NSColor(srgbRed: r, green: g, blue: b, alpha: a)
+}
+
+func makeFont(_ c: NurdletConfig) -> NSFont {
+    let size = CGFloat(c.fontSize ?? 13)
+    let weight: NSFont.Weight = {
+        switch (c.fontWeight ?? "regular").lowercased() {
+        case "ultralight": return .ultraLight
+        case "thin": return .thin
+        case "light": return .light
+        case "medium": return .medium
+        case "semibold": return .semibold
+        case "bold": return .bold
+        case "heavy": return .heavy
+        case "black": return .black
+        default: return .regular
+        }
+    }()
+    switch (c.font ?? "mono").lowercased() {
+    case "mono", "monospace": return .monospacedSystemFont(ofSize: size, weight: weight)
+    case "system": return .systemFont(ofSize: size, weight: weight)
+    default: return NSFont(name: c.font!, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
+    }
+}
+
+// MARK: - ANSI colors
+
+/// Removes terminal control sequences except color/style codes (ESC[…m), plus backspace overstrikes.
+let terminalJunkRegex = try! NSRegularExpression(
+    pattern: "\u{1B}\\[[0-9;?]*[A-Za-ln-z]|\u{1B}[()][A-Za-z0-9]|\u{1B}[=>]|.\u{08}")
+func cleanTerminalOutput(_ s: String) -> String {
+    terminalJunkRegex.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
+}
+
+let sgrRegex = try! NSRegularExpression(pattern: "\u{1B}\\[([0-9;]*)m")
+
+/// The 16 standard colors, tuned for a dark desktop background.
+let ansiPalette: [UInt32] = [
+    0x3A3A3A, 0xFF5F57, 0x28C840, 0xFEBC2E, 0x4AA8FF, 0xC678DD, 0x56D4DD, 0xDDDDDD,
+    0x808080, 0xFF7B72, 0x5EF2B5, 0xFFE066, 0x79C0FF, 0xD2A8FF, 0x7EE7F0, 0xFFFFFF,
+]
+
+func rgb(_ v: UInt32) -> NSColor {
+    NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+            blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+}
+
+func xterm256(_ n: Int) -> NSColor {
+    switch n {
+    case 0..<16: return rgb(ansiPalette[n])
+    case 16..<232:
+        let l: [UInt32] = [0, 95, 135, 175, 215, 255], i = n - 16
+        return rgb(l[i / 36] << 16 | l[(i / 6) % 6] << 8 | l[i % 6])
+    case 232..<256:
+        let g = UInt32(8 + 10 * (n - 232))
+        return rgb(g << 16 | g << 8 | g)
+    default: return .white
+    }
+}
+
+/// Converts text with ANSI codes into attributed text.
+/// Supports: bold, dim, italic, underline, inverse, 16/256/RGB colors.
+func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSTextAlignment) -> NSAttributedString {
+    let para = NSMutableParagraphStyle()
+    para.alignment = alignment
+    let out = NSMutableAttributedString()
+    var fg: NSColor?, bg: NSColor?
+    var bold = false, dim = false, italic = false, underline = false, inverse = false
+
+    func attrs() -> [NSAttributedString.Key: Any] {
+        var f = font
+        if bold { f = NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) }
+        if italic { f = NSFontManager.shared.convert(f, toHaveTrait: .italicFontMask) }
+        var text = fg ?? color
+        var back = bg
+        if inverse { back = fg ?? color; text = bg ?? .black }
+        if dim { text = text.withAlphaComponent(text.alphaComponent * 0.5) }
+        var a: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: text, .paragraphStyle: para]
+        if let back { a[.backgroundColor] = back }
+        if underline { a[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        return a
+    }
+
+    let ns = s as NSString
+    var pos = 0
+    func emit(upTo end: Int) {
+        guard end > pos else { return }
+        out.append(NSAttributedString(string: ns.substring(with: NSRange(location: pos, length: end - pos)),
+                                      attributes: attrs()))
+    }
+    for m in sgrRegex.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+        emit(upTo: m.range.location)
+        let p = ns.substring(with: m.range(at: 1))
+        let codes = p.isEmpty ? [0] : p.split(separator: ";", omittingEmptySubsequences: false).map { Int($0) ?? 0 }
+        var i = 0
+        while i < codes.count {
+            let c = codes[i]
+            switch c {
+            case 0: fg = nil; bg = nil; bold = false; dim = false; italic = false; underline = false; inverse = false
+            case 1: bold = true
+            case 2: dim = true
+            case 3: italic = true
+            case 4: underline = true
+            case 7: inverse = true
+            case 22: bold = false; dim = false
+            case 23: italic = false
+            case 24: underline = false
+            case 27: inverse = false
+            case 30...37: fg = rgb(ansiPalette[c - 30])
+            case 90...97: fg = rgb(ansiPalette[c - 90 + 8])
+            case 39: fg = nil
+            case 40...47: bg = rgb(ansiPalette[c - 40])
+            case 100...107: bg = rgb(ansiPalette[c - 100 + 8])
+            case 49: bg = nil
+            case 38, 48:
+                var col: NSColor?
+                if i + 2 < codes.count, codes[i + 1] == 5 {
+                    col = xterm256(codes[i + 2]); i += 2
+                } else if i + 4 < codes.count, codes[i + 1] == 2 {
+                    col = NSColor(srgbRed: CGFloat(codes[i + 2]) / 255, green: CGFloat(codes[i + 3]) / 255,
+                                  blue: CGFloat(codes[i + 4]) / 255, alpha: 1)
+                    i += 4
+                }
+                if c == 38 { fg = col } else { bg = col }
+            default: break
+            }
+            i += 1
+        }
+        pos = m.range.location + m.range.length
+    }
+    emit(upTo: ns.length)
+    return out
+}
+
+/// Runs a shell command asynchronously with a timeout. Never blocks the main thread.
+func runShell(_ command: String, shell: String, path: String, timeout: Double,
+              completion: @escaping (String) -> Void) {
+    DispatchQueue.global(qos: .utility).async {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: shell)
+        p.arguments = ["-c", command]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = path
+        env["TERM"] = "dumb"
+        if env["LANG"] == nil {   // use the system language (e.g. de_AT.UTF-8) for dates and names
+            let id = Locale.current.identifier.split(separator: "@").first.map(String.init) ?? "en_US"
+            env["LANG"] = id + ".UTF-8"
+        }
+        p.environment = env
+        p.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        p.standardInput = FileHandle.nullDevice
+
+        do { try p.run() } catch {
+            DispatchQueue.main.async { completion("⚠️ \(error.localizedDescription)") }
+            return
+        }
+        var data = Data()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            data = pipe.fileHandleForReading.readDataToEndOfFile()
+            done.signal()
+        }
+        let output: String
+        if done.wait(timeout: .now() + timeout) == .timedOut {
+            p.terminate()
+            output = "⏱ Timeout nach \(Int(timeout)) s"
+        } else {
+            p.waitUntilExit()
+            output = String(decoding: data, as: UTF8.self)
+        }
+        let cleaned = cleanTerminalOutput(output).trimmingCharacters(in: .newlines)
+        DispatchQueue.main.async { completion(cleaned) }
+    }
+}
+
+// MARK: - Views
+
+/// Sits on top of the content; in edit mode it handles mouse events for moving/resizing.
+final class EditOverlay: NSView {
+    var editing = false { didSet { needsDisplay = true } }
+    var selected = false { didSet { needsDisplay = true } }
+    var title = ""
+    var onFrameCommitted: (() -> Void)?
+    var onSelect: (() -> Void)?
+    var onClick: (() -> Void)?
+    /// Clickable outside edit mode (only if a click action is configured)
+    var clickable = false { didSet { window?.invalidateCursorRects(for: self) } }
+    private var resizing = false
+    private var startMouse = NSPoint.zero
+    private var startFrame = NSRect.zero
+    private let grip: CGFloat = 18
+
+    override func hitTest(_ point: NSPoint) -> NSView? { (editing || clickable) ? super.hitTest(point) : nil }
+    override func resetCursorRects() {
+        if clickable && !editing { addCursorRect(bounds, cursor: .pointingHand) }
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard editing else { return }
+        let tint: NSColor = selected ? .systemOrange : .systemYellow
+        tint.withAlphaComponent(selected ? 0.22 : 0.12).setFill()
+        bounds.fill()
+        let border = NSBezierPath(rect: bounds.insetBy(dx: 1.5, dy: 1.5))
+        border.lineWidth = selected ? 3 : 2
+        if !selected { border.setLineDash([6, 4], count: 2, phase: 0) }
+        tint.setStroke()
+        border.stroke()
+        // resize grip at the bottom right
+        let g = NSBezierPath()
+        for i in 1...3 {
+            let o = CGFloat(i) * 5
+            g.move(to: NSPoint(x: bounds.maxX - o, y: 2))
+            g.line(to: NSPoint(x: bounds.maxX - 2, y: o))
+        }
+        g.lineWidth = 1.5
+        g.stroke()
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+            .foregroundColor: NSColor.black,
+            .backgroundColor: tint,
+        ]
+        (" \(title) " as NSString).draw(at: NSPoint(x: 3, y: bounds.maxY - 15), withAttributes: attrs)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard editing, let w = window else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        resizing = p.x > bounds.maxX - grip && p.y < grip
+        startMouse = NSEvent.mouseLocation
+        startFrame = w.frame
+        onSelect?()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard editing, let w = window else { return }
+        let m = NSEvent.mouseLocation
+        let dx = m.x - startMouse.x, dy = m.y - startMouse.y
+        var f = startFrame
+        if resizing {
+            f.size.width = max(40, startFrame.width + dx)
+            f.size.height = max(20, startFrame.height - dy)
+            f.origin.y = startFrame.maxY - f.height
+        } else {
+            f.origin.x += dx
+            f.origin.y += dy
+        }
+        w.setFrame(f, display: true)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard editing else {
+            if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick?() }
+            return
+        }
+        if window?.frame != startFrame { onFrameCommitted?() }
+    }
+}
+
+final class NurdletWindow: NSWindow {
+    var editing = false
+    override var canBecomeKey: Bool { editing }
+    override var canBecomeMain: Bool { false }
+}
+
+// MARK: - Nurdlet
+
+@MainActor
+final class Nurdlet {
+    var config: NurdletConfig
+    let index: Int
+    let window: NurdletWindow
+    private let container = NSView()
+    private let label = NSTextField(labelWithString: "…")
+    private let imageView = NSImageView()
+    private let overlay = EditOverlay()
+    private var timer: Timer?
+    private var running = false
+    private var output = "…"
+    weak var controller: AppController?
+
+    static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
+    init(config: NurdletConfig, index: Int, controller: AppController) {
+        self.config = config
+        self.index = index
+        self.controller = controller
+        window = NurdletWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = Nurdlet.desktopLevel
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        window.ignoresMouseEvents = true
+        window.isReleasedWhenClosed = false
+
+        container.wantsLayer = true
+        window.contentView = container
+
+        label.isSelectable = false
+        label.lineBreakMode = .byClipping
+        label.maximumNumberOfLines = 0
+        label.cell?.wraps = false
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+
+        overlay.onFrameCommitted = { [weak self] in self?.commitFrame() }
+        overlay.onClick = { [weak self] in self?.runClickAction() }
+        overlay.onSelect = { [weak self] in
+            guard let self else { return }
+            self.controller?.select(self)
+        }
+
+        applyConfig()
+        setEditing(false)
+        start()
+    }
+
+    var isImage: Bool { (config.type ?? "shell").lowercased() == "image" }
+    var displayName: String { config.name ?? "Nurdlet \(index + 1)" }
+    static let margin: Double = 24
+
+    func applyConfig() {
+        let c = config
+        overlay.title = displayName
+        container.layer?.backgroundColor = parseColor(c.background, fallback: .clear).cgColor
+        container.layer?.cornerRadius = CGFloat(c.cornerRadius ?? 0)
+        container.subviews.forEach { $0.removeFromSuperview() }
+
+        let pad = CGFloat(c.padding ?? 0)
+        let content: NSView = isImage ? imageView : label
+        content.translatesAutoresizingMaskIntoConstraints = false
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(content)
+        container.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: pad),
+            content.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -pad),
+            content.topAnchor.constraint(equalTo: container.topAnchor, constant: pad),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: container.bottomAnchor, constant: -pad),
+            overlay.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            overlay.topAnchor.constraint(equalTo: container.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        if isImage {
+            imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -pad).isActive = true
+        }
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+
+        label.font = makeFont(c)
+        label.textColor = parseColor(c.color, fallback: .white)
+        switch (c.align ?? "left").lowercased() {
+        case "center": label.alignment = .center; imageView.imageAlignment = .alignCenter
+        case "right": label.alignment = .right; imageView.imageAlignment = .alignRight
+        default: label.alignment = .left; imageView.imageAlignment = .alignLeft
+        }
+        render()
+        if c.shadow ?? false {
+            let s = NSShadow()
+            s.shadowColor = NSColor.black.withAlphaComponent(0.7)
+            s.shadowBlurRadius = 4
+            s.shadowOffset = NSSize(width: 0, height: -1)
+            label.shadow = s
+        } else {
+            label.shadow = nil
+        }
+        layout()
+    }
+
+    /// Display from the config; if it is missing (disconnected), the main display is used.
+    var targetScreen: NSScreen? {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return nil }
+        let i = config.screen ?? 0
+        return screens.indices.contains(i) ? screens[i] : screens[0]
+    }
+
+    func layout() {
+        guard let scr = targetScreen else { return }
+        let vf = scr.visibleFrame
+        let w = CGFloat(config.width), h = CGFloat(config.height)
+        let a = Anchor(rawValue: config.anchor ?? "") ?? .topLeft
+        let f = a.frame(x: CGFloat(config.x), y: CGFloat(config.y), w: w, h: h, in: vf)
+        window.setFrame(clamp(f, to: vf), display: true)
+    }
+
+    func start() {
+        timer?.invalidate()
+        refresh()
+        let interval = config.interval ?? 10
+        if interval > 0 {
+            let t = Timer(timeInterval: max(0.5, interval), repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
+            t.tolerance = min(1, interval * 0.1)
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
+        window.orderFrontRegardless()
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        window.orderOut(nil)
+    }
+
+    func refresh() {
+        guard !running, let ctl = controller else { return }
+        if isImage {
+            guard let src = config.path, !src.isEmpty else { return }
+            running = true
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let url: URL? = src.contains("://")
+                    ? URL(string: src)
+                    : URL(fileURLWithPath: (src as NSString).expandingTildeInPath)
+                let img = url.flatMap { NSImage(contentsOf: $0) }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.running = false
+                    if let img { self.imageView.image = img }
+                }
+            }
+        } else {
+            guard let cmd = config.command, !cmd.isEmpty else { return }
+            running = true
+            runShell(cmd, shell: ctl.shell, path: ctl.searchPath, timeout: config.timeout ?? 10) { [weak self] out in
+                guard let self else { return }
+                self.running = false
+                if self.output != out {
+                    self.output = out
+                    self.render()
+                }
+            }
+        }
+    }
+
+    /// Renders the output with font, color, alignment and ANSI codes.
+    private func render() {
+        label.attributedStringValue = ansiAttributed(output, font: makeFont(config),
+                                                     color: parseColor(config.color, fallback: .white),
+                                                     alignment: label.alignment)
+    }
+
+    func setSelected(_ on: Bool) { overlay.selected = on }
+
+    /// Brings the Nurdlet in front of all windows: fade in and grow gently from 94 % to 100 %.
+    func beginPeek(delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.controller?.peekActive == true else { return }
+            let w = self.window
+            w.alphaValue = 0
+            w.level = AppController.peekLevel
+            w.hasShadow = true
+            w.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.32
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                w.animator().alphaValue = 1
+            }
+            if let layer = self.container.layer {
+                let b = layer.bounds
+                var t = CATransform3DMakeTranslation(b.midX, b.midY, 0)
+                t = CATransform3DScale(t, 0.94, 0.94, 1)
+                t = CATransform3DTranslate(t, -b.midX, -b.midY, 0)
+                let a = CABasicAnimation(keyPath: "transform")
+                a.fromValue = NSValue(caTransform3D: t)
+                a.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+                a.duration = 0.42
+                a.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1.0)
+                layer.add(a, forKey: "peek")
+            }
+            w.invalidateShadow()
+        }
+    }
+
+    /// Fades the Nurdlet out and puts it back on the desktop.
+    func endPeek() {
+        let w = window
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.3
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            w.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.controller?.peekActive != true else { return }
+                w.hasShadow = false
+                w.level = w.editing ? .floating : Nurdlet.desktopLevel
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.25
+                    w.animator().alphaValue = 1
+                }
+            }
+        })
+    }
+
+    var hasClickAction: Bool { !(config.onClick ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func runClickAction() {
+        guard let cmd = config.onClick, hasClickAction, let ctl = controller else { return }
+        runShell(cmd, shell: ctl.shell, path: ctl.searchPath, timeout: 30) { _ in }
+    }
+
+    /// Sets one of the nine anchors with the default margin from the edge.
+    func setAnchor(_ a: Anchor) {
+        config.anchor = a.rawValue
+        config.x = a.col == 1 ? 0 : Nurdlet.margin
+        config.y = a.row == 1 ? 0 : Nurdlet.margin
+        layout()
+    }
+
+    func setAlign(_ align: String) {
+        config.align = align
+        applyConfig()
+    }
+
+    func setEditing(_ on: Bool) {
+        window.editing = on
+        overlay.editing = on
+        window.ignoresMouseEvents = !on && !hasClickAction
+        overlay.clickable = hasClickAction
+        window.level = on ? .floating : Nurdlet.desktopLevel
+        window.orderFrontRegardless()
+    }
+
+    /// After moving/resizing: determine the display and the nearest anchor.
+    private func commitFrame() {
+        let f = window.frame
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return }
+        let center = NSPoint(x: f.midX, y: f.midY)
+        let idx = screens.firstIndex { $0.frame.contains(center) }
+            ?? screens.firstIndex { $0 == targetScreen } ?? 0
+        let vf = screens[idx].visibleFrame
+        let a = Anchor.nearest(to: f, in: vf)
+        let off = a.offsets(of: f, in: vf)
+        config.anchor = a.rawValue
+        config.screen = idx == 0 ? nil : idx
+        config.x = off.x
+        config.y = off.y
+        config.width = Double(f.width.rounded())
+        config.height = Double(f.height.rounded())
+        controller?.nurdletChanged(self)
+    }
+}
+
+// MARK: - Position panel (edit mode only)
+
+final class FlippedView: NSView { override var isFlipped: Bool { true } }
+
+@MainActor
+final class PositionPanel: NSPanel, NSWindowDelegate {
+    var onAnchor: ((Anchor) -> Void)?
+    var onAlign: ((String) -> Void)?
+    var onDone: (() -> Void)?
+    private var anchorButtons: [NSButton] = []
+    private let nameLabel = NSTextField(labelWithString: "")
+    private let alignControl = NSSegmentedControl()
+    static let aligns = ["left", "center", "right"]
+
+    init() {
+        let W: CGFloat = 240, H: CGFloat = 318
+        super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
+                   styleMask: [.titled, .closable, .utilityWindow, .hudWindow, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        title = "Nurdlet-Position"
+        isFloatingPanel = true
+        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = true
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        delegate = self
+
+        let v = FlippedView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        contentView = v
+        let gridW: CGFloat = 180, left = (W - gridW) / 2
+
+        nameLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        nameLabel.alignment = .center
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.frame = NSRect(x: 12, y: 12, width: W - 24, height: 18)
+        v.addSubview(nameLabel)
+
+        v.addSubview(caption("Position am Bildschirm", y: 42, x: left, w: gridW))
+        let bw: CGFloat = 56, bh: CGFloat = 34, gap: CGFloat = 6
+        for a in Anchor.allCases {
+            let b = NSButton(image: NSImage(systemSymbolName: a.symbol, accessibilityDescription: a.title)!,
+                             target: self, action: #selector(anchorClicked(_:)))
+            b.bezelStyle = .smallSquare
+            b.setButtonType(.pushOnPushOff)
+            b.tag = Anchor.allCases.firstIndex(of: a)!
+            b.toolTip = a.title
+            b.frame = NSRect(x: left + CGFloat(a.col) * (bw + gap), y: 62 + CGFloat(a.row) * (bh + gap),
+                             width: bw, height: bh)
+            v.addSubview(b)
+            anchorButtons.append(b)
+        }
+
+        v.addSubview(caption("Text im Nurdlet", y: 190, x: left, w: gridW))
+        alignControl.segmentCount = 3
+        alignControl.trackingMode = .selectOne
+        for (i, (sym, tip)) in [("text.alignleft", "Linksbündig"), ("text.aligncenter", "Zentriert"),
+                                ("text.alignright", "Rechtsbündig")].enumerated() {
+            alignControl.setImage(NSImage(systemSymbolName: sym, accessibilityDescription: tip), forSegment: i)
+            alignControl.setToolTip(tip, forSegment: i)
+            alignControl.setWidth((gridW - 8) / 3, forSegment: i)
+        }
+        alignControl.target = self
+        alignControl.action = #selector(alignChanged(_:))
+        alignControl.frame = NSRect(x: left, y: 210, width: gridW, height: 26)
+        v.addSubview(alignControl)
+
+        let hint = NSTextField(wrappingLabelWithString:
+            "Nurdlet anklicken, dann Position wählen. Feinjustieren durch Ziehen.")
+        hint.font = .systemFont(ofSize: 10.5)
+        hint.textColor = .secondaryLabelColor
+        // compute the height from the text so nothing gets cut off
+        let hintH = ceil(hint.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: gridW, height: 1000)).height)
+        hint.frame = NSRect(x: left, y: 248, width: gridW, height: hintH)
+        v.addSubview(hint)
+
+        let done = NSButton(title: "Fertig", target: self, action: #selector(doneClicked))
+        done.bezelStyle = .rounded
+        done.keyEquivalent = "\r"
+        done.frame = NSRect(x: W - 92, y: hint.frame.maxY + 10, width: 80, height: 26)
+        v.addSubview(done)
+        let contentH = done.frame.maxY + 12
+
+        setFrameAutosaveName("NurdletPositionPanel")
+        if !setFrameUsingName("NurdletPositionPanel") { center() }
+        // keep the saved position, but always reset the size (top edge stays put)
+        let top = frame.maxY
+        setContentSize(NSSize(width: W, height: contentH))
+        setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+        _ = H
+        show(for: nil)
+    }
+
+    private func caption(_ text: String, y: CGFloat, x: CGFloat, w: CGFloat) -> NSTextField {
+        let t = NSTextField(labelWithString: text)
+        t.font = .systemFont(ofSize: 11, weight: .medium)
+        t.textColor = .secondaryLabelColor
+        t.frame = NSRect(x: x, y: y, width: w, height: 16)
+        return t
+    }
+
+    /// Shows the settings of the selected Nurdlet (or disables everything).
+    func show(for g: Nurdlet?) {
+        nameLabel.stringValue = g?.displayName ?? "Kein Nurdlet ausgewählt"
+        nameLabel.textColor = g == nil ? .secondaryLabelColor : .labelColor
+        let current = g.flatMap { Anchor(rawValue: $0.config.anchor ?? "") }
+        for (i, b) in anchorButtons.enumerated() {
+            b.isEnabled = g != nil
+            b.state = (current.map { Anchor.allCases.firstIndex(of: $0) } == i) ? .on : .off
+        }
+        alignControl.isEnabled = g != nil
+        if let g {
+            alignControl.selectedSegment = PositionPanel.aligns.firstIndex(of: (g.config.align ?? "left").lowercased()) ?? 0
+        } else {
+            alignControl.selectedSegment = -1
+        }
+    }
+
+    @objc private func anchorClicked(_ sender: NSButton) { onAnchor?(Anchor.allCases[sender.tag]) }
+    @objc private func alignChanged(_ sender: NSSegmentedControl) {
+        guard sender.selectedSegment >= 0 else { return }
+        onAlign?(PositionPanel.aligns[sender.selectedSegment])
+    }
+    @objc private func doneClicked() { onDone?() }
+    func windowWillClose(_ notification: Notification) { onDone?() }
+}
+
+// MARK: - Peek (show all Nurdlets in front for a moment)
+
+/// A parsed global shortcut such as "ctrl+opt+cmd+n".
+struct HotKeySpec {
+    let keyCode: UInt32
+    let carbonModifiers: UInt32
+    let menuKey: String
+    let menuModifiers: NSEvent.ModifierFlags
+    let display: String
+
+    /// Key names refer to the key position on a US keyboard (on German keyboards only Y/Z differ).
+    static let keys: [String: Int] = [
+        "a": kVK_ANSI_A, "b": kVK_ANSI_B, "c": kVK_ANSI_C, "d": kVK_ANSI_D, "e": kVK_ANSI_E, "f": kVK_ANSI_F,
+        "g": kVK_ANSI_G, "h": kVK_ANSI_H, "i": kVK_ANSI_I, "j": kVK_ANSI_J, "k": kVK_ANSI_K, "l": kVK_ANSI_L,
+        "m": kVK_ANSI_M, "n": kVK_ANSI_N, "o": kVK_ANSI_O, "p": kVK_ANSI_P, "q": kVK_ANSI_Q, "r": kVK_ANSI_R,
+        "s": kVK_ANSI_S, "t": kVK_ANSI_T, "u": kVK_ANSI_U, "v": kVK_ANSI_V, "w": kVK_ANSI_W, "x": kVK_ANSI_X,
+        "y": kVK_ANSI_Y, "z": kVK_ANSI_Z,
+        "0": kVK_ANSI_0, "1": kVK_ANSI_1, "2": kVK_ANSI_2, "3": kVK_ANSI_3, "4": kVK_ANSI_4,
+        "5": kVK_ANSI_5, "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9,
+        "space": kVK_Space, "f1": kVK_F1, "f2": kVK_F2, "f3": kVK_F3, "f4": kVK_F4, "f5": kVK_F5,
+        "f6": kVK_F6, "f7": kVK_F7, "f8": kVK_F8, "f9": kVK_F9, "f10": kVK_F10, "f11": kVK_F11, "f12": kVK_F12,
+    ]
+
+    init?(_ text: String) {
+        var carbon: UInt32 = 0
+        var flags: NSEvent.ModifierFlags = []
+        var key: String?
+        for raw in text.lowercased().split(separator: "+") {
+            switch raw.trimmingCharacters(in: .whitespaces) {
+            case "ctrl", "control", "⌃": carbon |= UInt32(controlKey); flags.insert(.control)
+            case "opt", "option", "alt", "⌥": carbon |= UInt32(optionKey); flags.insert(.option)
+            case "cmd", "command", "⌘": carbon |= UInt32(cmdKey); flags.insert(.command)
+            case "shift", "⇧": carbon |= UInt32(shiftKey); flags.insert(.shift)
+            case let k: key = k
+            }
+        }
+        guard let key, let code = HotKeySpec.keys[key], carbon != 0 else { return nil }
+        keyCode = UInt32(code)
+        carbonModifiers = carbon
+        menuKey = key == "space" ? " " : (key.count == 1 ? key : "")
+        menuModifiers = flags
+        var d = ""
+        if flags.contains(.control) { d += "⌃" }
+        if flags.contains(.option) { d += "⌥" }
+        if flags.contains(.shift) { d += "⇧" }
+        if flags.contains(.command) { d += "⌘" }
+        display = d + (key == "space" ? "Leertaste" : key.uppercased())
+    }
+}
+
+/// System-wide shortcut via Carbon (works without accessibility permission).
+final class HotKey {
+    private var ref: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    var onPress: (() -> Void)?
+    var onRelease: (() -> Void)?
+
+    init?(_ spec: HotKeySpec) {
+        var types = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        let status = InstallEventHandler(GetEventDispatcherTarget(), { _, event, userData in
+            guard let event, let userData else { return OSStatus(eventNotHandledErr) }
+            let hk = Unmanaged<HotKey>.fromOpaque(userData).takeUnretainedValue()
+            if GetEventKind(event) == UInt32(kEventHotKeyPressed) { hk.onPress?() } else { hk.onRelease?() }
+            return noErr
+        }, 2, &types, me, &handler)
+        guard status == noErr else { return nil }
+        let id = EventHotKeyID(signature: OSType(0x4E52_444C), id: 1)   // 'NRDL'
+        guard RegisterEventHotKey(spec.keyCode, spec.carbonModifiers, id, GetEventDispatcherTarget(), 0, &ref) == noErr else {
+            if let handler { RemoveEventHandler(handler) }
+            handler = nil
+            return nil
+        }
+    }
+
+    deinit {
+        if let ref { UnregisterEventHotKey(ref) }
+        if let handler { RemoveEventHandler(handler) }
+    }
+}
+
+/// Frosted, slightly darkened layer behind the Nurdlets while peeking. A click ends the peek.
+final class PeekVeilView: NSVisualEffectView {
+    var onClick: (() -> Void)?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onClick?() }
+}
+
+@MainActor
+final class PeekVeil: NSWindow {
+    init(screen: NSScreen, onClick: @escaping () -> Void) {
+        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = AppController.veilLevel
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        isReleasedWhenClosed = false
+        alphaValue = 0
+
+        let blur = PeekVeilView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        blur.material = .fullScreenUI
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.appearance = NSAppearance(named: .darkAqua)
+        blur.onClick = onClick
+        let tint = NSView(frame: blur.bounds)
+        tint.wantsLayer = true
+        tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.2).cgColor
+        tint.autoresizingMask = [.width, .height]
+        blur.addSubview(tint)
+        contentView = blur
+        setFrame(screen.frame, display: false)
+    }
+}
+
+// MARK: - Menu bar icon
+
+/// The app icon in miniature: a window with a ">_" prompt and a small bar chart.
+/// Template image, so macOS tints it for light and dark menu bars. `filled` = peek is active.
+func menuBarIcon(filled: Bool) -> NSImage {
+    let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+        NSColor.black.set()
+        let frame = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 2.5, width: 15, height: 13), xRadius: 3.5, yRadius: 3.5)
+        frame.lineWidth = 1.4
+        if filled {
+            frame.fill()
+            NSGraphicsContext.current?.compositingOperation = .destinationOut   // cut the symbols out
+        } else {
+            frame.stroke()
+        }
+        let prompt = NSBezierPath()
+        prompt.move(to: NSPoint(x: 4.3, y: 11.2))
+        prompt.line(to: NSPoint(x: 6.9, y: 9))
+        prompt.line(to: NSPoint(x: 4.3, y: 6.8))
+        prompt.move(to: NSPoint(x: 7.9, y: 6.4))
+        prompt.line(to: NSPoint(x: 9.6, y: 6.4))
+        prompt.lineWidth = 1.5
+        prompt.lineCapStyle = .round
+        prompt.lineJoinStyle = .round
+        prompt.stroke()
+        for (i, h) in [3.0, 6.0, 4.5].enumerated() {
+            NSBezierPath(roundedRect: NSRect(x: 11.0 + Double(i) * 1.7, y: 5.6, width: 1.1, height: h),
+                         xRadius: 0.55, yRadius: 0.55).fill()
+        }
+        return true
+    }
+    img.isTemplate = true
+    img.accessibilityDescription = "Nurdlets"
+    return img
+}
+
+// MARK: - App
+
+@MainActor
+final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var statusItem: NSStatusItem!
+    var appConfig = AppConfig(shell: nil, path: nil, nurdlets: [])
+    var nurdlets: [Nurdlet] = []
+    var editing = false
+    var selected: Nurdlet?
+    lazy var panel: PositionPanel = {
+        let p = PositionPanel()
+        p.onAnchor = { [weak self] a in self?.chooseAnchor(a) }
+        p.onAlign = { [weak self] al in self?.chooseAlign(al) }
+        p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
+        return p
+    }()
+    var lastModDate: Date?
+    var lastError: String?
+    var watchTimer: Timer?
+
+    // Peek state
+    static let veilLevel = NSWindow.Level(rawValue: 20)   // above normal and floating windows, below the menu bar
+    static let peekLevel = NSWindow.Level(rawValue: 21)
+    var peekActive = false
+    var peekTimer: Timer?
+    var veils: [PeekVeil] = []
+    var hotKey: HotKey?
+    var hotKeySpec: HotKeySpec?
+    var registeredHotKey: String?
+    var hotKeyDownAt: Date?
+    var hotKeyEndsPeek = false
+    var peekSeconds: Double { appConfig.peekSeconds ?? 2 }
+    var peekVeil: Double { min(max(appConfig.peekVeil ?? 0.5, 0), 1) }
+
+    var shell: String { appConfig.shell ?? "/bin/zsh" }
+    var searchPath: String { appConfig.path ?? "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // single instance: if one is already running, quit quietly (exit 0 → launchd does not restart)
+        if Paths.override == nil, let id = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: id)
+               .contains(where: { $0 != NSRunningApplication.current }) {
+            exit(0)
+        }
+        ensureConfigExists()
+        setupStatusItem()
+        loadConfig(showErrors: true)
+
+        // watch the config file (editors often save atomically → poll the mtime)
+        watchTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkForChanges() }
+        }
+
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.nurdlets.forEach { $0.refresh() } }
+        }
+        // remote control (e.g. from Shortcuts/Terminal): toggle edit mode or reload
+        let dnc = DistributedNotificationCenter.default()
+        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.toggleEdit"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.toggleEditing() }
+        }
+        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.reload"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload() }
+        }
+        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.peek"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.peekNow() }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.nurdlets.forEach { $0.layout() } }
+        }
+    }
+
+    /// On first launch, creates the folder, default scripts and example config.
+    /// Existing files are never overwritten.
+    func ensureConfigExists() {
+        let fm = FileManager.default
+        migrateFromGeeklets()
+        try? fm.createDirectory(at: Paths.scripts, withIntermediateDirectories: true)
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("scripts"),
+           let files = try? fm.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil) {
+            for src in files {
+                let dst = Paths.scripts.appendingPathComponent(src.lastPathComponent)
+                guard !fm.fileExists(atPath: dst.path) else { continue }
+                try? fm.copyItem(at: src, to: dst)
+                try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst.path)
+            }
+        }
+        if !fm.fileExists(atPath: Paths.config.path) {
+            // bundled, commented example config; {{SCRIPTS}} = folder of the default scripts
+            let bundled = Bundle.main.url(forResource: "config", withExtension: "json")
+                .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            let text = bundled?.replacingOccurrences(of: "{{SCRIPTS}}", with: Paths.scripts.path) ?? fallbackConfigJSON
+            try? text.write(to: Paths.config, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// One-time migration from the predecessor "Geeklets" (~/.config/geeklets).
+    /// The old folder is kept as a backup.
+    func migrateFromGeeklets() {
+        let fm = FileManager.default
+        let old = fm.homeDirectoryForCurrentUser.appendingPathComponent(".config/geeklets", isDirectory: true)
+        guard Paths.override == nil, !fm.fileExists(atPath: Paths.dir.path),
+              fm.fileExists(atPath: old.appendingPathComponent("config.json").path) else { return }
+        do {
+            try fm.createDirectory(at: Paths.dir.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: old, to: Paths.dir)
+            let cfg = Paths.config
+            var text = try String(contentsOf: cfg, encoding: .utf8)
+            text = text.replacingOccurrences(of: "\"geeklets\"", with: "\"nurdlets\"")
+                       .replacingOccurrences(of: "/.config/geeklets/", with: "/.config/nurdlets/")
+            try text.write(to: cfg, atomically: true, encoding: .utf8)
+        } catch {
+            alert("Übernahme aus Geeklets", "Die alte Konfiguration konnte nicht übernommen werden: \(error.localizedDescription)")
+        }
+    }
+
+    func modDate() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: Paths.config.path))?[.modificationDate] as? Date
+    }
+
+    func checkForChanges() {
+        guard !editing, let d = modDate(), d != lastModDate else { return }
+        loadConfig(showErrors: false)
+    }
+
+    func loadConfig(showErrors: Bool) {
+        lastModDate = modDate()
+        do {
+            let data = try Data(contentsOf: Paths.config)
+            let decoder = JSONDecoder()
+            decoder.allowsJSON5 = true   // comments and trailing commas are allowed in config.json
+            appConfig = try decoder.decode(AppConfig.self, from: data)
+            lastError = nil
+            for i in migrateLegacyPositions() { saveNurdlet(i, keys: ["anchor", "x", "y"]) }
+        } catch {
+            let msg = describe(error)
+            if showErrors || msg != lastError {
+                lastError = msg
+                alert("Fehler in config.json", msg)
+            }
+            return
+        }
+        endPeek()
+        updateHotKey()
+        nurdlets.forEach { $0.stop() }
+        selected = nil
+        nurdlets = appConfig.nurdlets.enumerated()
+            .filter { $0.element.enabled ?? true }
+            .map { Nurdlet(config: $0.element, index: $0.offset, controller: self) }
+        if editing {
+            nurdlets.forEach { $0.setEditing(true) }
+            panel.show(for: nil)
+        }
+    }
+
+    func describe(_ error: Error) -> String {
+        switch error {
+        case DecodingError.dataCorrupted(let c):
+            return "Ungültiges JSON: \(c.debugDescription) \((c.underlyingError as NSError?)?.userInfo["NSDebugDescription"] ?? "")"
+        case DecodingError.keyNotFound(let k, let c):
+            return "Pflichtfeld „\(k.stringValue)“ fehlt (\(pathString(c.codingPath)))."
+        case DecodingError.typeMismatch(_, let c), DecodingError.valueNotFound(_, let c):
+            return "Falscher Typ bei \(pathString(c.codingPath)): \(c.debugDescription)"
+        default:
+            return error.localizedDescription
+        }
+    }
+
+    func pathString(_ p: [CodingKey]) -> String {
+        p.map { $0.intValue.map { "[\($0)]" } ?? ".\($0.stringValue)" }.joined()
+    }
+
+    /// Converts old configs (absolute x/y from the top left, no anchor) to anchors once.
+    func migrateLegacyPositions() -> [Int] {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return [] }
+        var changed: [Int] = []
+        for i in appConfig.nurdlets.indices where appConfig.nurdlets[i].anchor == nil {
+            var g = appConfig.nurdlets[i]
+            let scr = screens.indices.contains(g.screen ?? 0) ? screens[g.screen ?? 0] : screens[0]
+            let sf = scr.frame, vf = scr.visibleFrame
+            let f = NSRect(x: sf.minX + g.x, y: sf.maxY - g.y - g.height, width: g.width, height: g.height)
+            let a = Anchor.nearest(to: f, in: vf)
+            let off = a.offsets(of: clamp(f, to: vf), in: vf)
+            g.anchor = a.rawValue
+            g.x = off.x
+            g.y = off.y
+            appConfig.nurdlets[i] = g
+            changed.append(i)
+        }
+        return changed
+    }
+
+    func select(_ g: Nurdlet) {
+        guard editing else { return }
+        selected?.setSelected(false)
+        selected = g
+        g.setSelected(true)
+        panel.show(for: g)
+    }
+
+    func chooseAnchor(_ a: Anchor) {
+        guard let g = selected else { return }
+        g.setAnchor(a)
+        nurdletChanged(g)
+    }
+
+    func chooseAlign(_ align: String) {
+        guard let g = selected else { return }
+        g.setAlign(align)
+        nurdletChanged(g)
+    }
+
+    /// Writes position, size, anchor and alignment of a Nurdlet back to the config.
+    func nurdletChanged(_ g: Nurdlet) {
+        guard g.index < appConfig.nurdlets.count else { return }
+        var c = appConfig.nurdlets[g.index]
+        c.x = g.config.x
+        c.y = g.config.y
+        c.width = g.config.width
+        c.height = g.config.height
+        c.anchor = g.config.anchor
+        c.screen = g.config.screen
+        c.align = g.config.align
+        appConfig.nurdlets[g.index] = c
+        saveNurdlet(g.index, keys: ["anchor", "x", "y", "width", "height", "screen", "align"])
+        if g === selected { panel.show(for: g) }
+    }
+
+    /// Writes the given fields of one Nurdlet back to config.json by patching the text,
+    /// so comments and formatting survive. Falls back to rewriting the whole file.
+    func saveNurdlet(_ i: Int, keys: [String]) {
+        guard i < appConfig.nurdlets.count,
+              let text = try? String(contentsOf: Paths.config, encoding: .utf8) else { return saveConfig() }
+        let c = appConfig.nurdlets[i]
+        var patcher = ConfigPatcher(text)
+        for key in keys {
+            var json: String?
+            var insert = true
+            switch key {
+            case "x": json = JSONLiteral.number(c.x)
+            case "y": json = JSONLiteral.number(c.y)
+            case "width": json = JSONLiteral.number(c.width)
+            case "height": json = JSONLiteral.number(c.height)
+            case "anchor": json = c.anchor.map(JSONLiteral.string)
+            case "align": json = c.align.map(JSONLiteral.string)
+            case "enabled": json = JSONLiteral.bool(c.enabled ?? true)
+            case "screen": json = String(c.screen ?? 0); insert = c.screen != nil
+            default: break
+            }
+            guard let json else { continue }
+            if !patcher.setNurdletValue(index: i, key: key, json: json, insertIfMissing: insert) { return saveConfig() }
+        }
+        // sanity check: the patched file must still decode
+        let decoder = JSONDecoder()
+        decoder.allowsJSON5 = true
+        guard (try? decoder.decode(AppConfig.self, from: Data(patcher.text.utf8))) != nil else { return saveConfig() }
+        try? patcher.text.write(to: Paths.config, atomically: true, encoding: .utf8)
+        lastModDate = modDate()
+    }
+
+    /// Last resort: rewrites the whole file (comments are lost, a backup is kept as config.json.bak).
+    func saveConfig() {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        guard let data = try? enc.encode(appConfig) else { return }
+        let backup = Paths.config.appendingPathExtension("bak")
+        try? FileManager.default.removeItem(at: backup)
+        try? FileManager.default.copyItem(at: Paths.config, to: backup)
+        try? data.write(to: Paths.config, options: .atomic)
+        lastModDate = modDate()
+    }
+
+    // MARK: Menu
+
+    func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = menuBarIcon(filled: false)
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem.button?.toolTip = "Klick: alle Nurdlets zeigen · Rechtsklick: Menü"
+    }
+
+    /// Left click shows all Nurdlets; right click, ⌃-click or ⌥-click (and any click in edit mode) opens the menu.
+    @objc func statusItemClicked() {
+        let e = NSApp.currentEvent
+        let wantsMenu = editing || e?.type == .rightMouseUp
+            || e?.modifierFlags.contains(.control) == true || e?.modifierFlags.contains(.option) == true
+        if wantsMenu { showMenu() } else { peekNow() }
+    }
+
+    func showMenu() {
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let peek = item("Alle Nurdlets zeigen", #selector(peekNow), hotKeySpec?.menuKey ?? "")
+        if let spec = hotKeySpec { peek.keyEquivalentModifierMask = spec.menuModifiers }
+        menu.addItem(peek)
+        menu.addItem(.separator())
+        let edit = item(editing ? "Bearbeiten beenden" : "Bearbeitungsmodus (verschieben/Größe)", #selector(toggleEditing), "e")
+        edit.state = editing ? .on : .off
+        menu.addItem(edit)
+        menu.addItem(item("Alle aktualisieren", #selector(refreshAll), "r"))
+        menu.addItem(item("Konfiguration neu laden", #selector(reload), "l"))
+        menu.addItem(.separator())
+
+        let header = NSMenuItem(title: "Nurdlets", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        for (i, g) in appConfig.nurdlets.enumerated() {
+            let mi = item(g.name ?? "Nurdlet \(i + 1)", #selector(toggleNurdlet(_:)), "")
+            mi.tag = i
+            mi.state = (g.enabled ?? true) ? .on : .off
+            mi.indentationLevel = 1
+            menu.addItem(mi)
+        }
+        menu.addItem(.separator())
+        menu.addItem(item("config.json bearbeiten …", #selector(editConfig), ","))
+        menu.addItem(item("Konfigurationsordner im Finder", #selector(revealConfig), ""))
+        let login = item("Beim Anmelden starten", #selector(toggleLogin), "")
+        login.state = FileManager.default.fileExists(atPath: Paths.launchAgent.path) ? .on : .off
+        menu.addItem(login)
+        menu.addItem(.separator())
+        menu.addItem(item("Nurdlets beenden", #selector(quit), "q"))
+    }
+
+    func item(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {
+        let mi = NSMenuItem(title: title, action: sel, keyEquivalent: key)
+        mi.target = self
+        return mi
+    }
+
+    @objc func toggleEditing() {
+        endPeek()
+        editing.toggle()
+        nurdlets.forEach { $0.setEditing(editing) }
+        if editing {
+            NSApp.activate(ignoringOtherApps: true)
+            panel.show(for: nil)
+            panel.orderFrontRegardless()
+        } else {
+            selected?.setSelected(false)
+            selected = nil
+            panel.orderOut(nil)
+        }
+    }
+
+    @objc func refreshAll() { nurdlets.forEach { $0.refresh() } }
+    @objc func reload() { loadConfig(showErrors: true) }
+
+    @objc func toggleNurdlet(_ sender: NSMenuItem) {
+        let i = sender.tag
+        guard i < appConfig.nurdlets.count else { return }
+        appConfig.nurdlets[i].enabled = !(appConfig.nurdlets[i].enabled ?? true)
+        saveNurdlet(i, keys: ["enabled"])
+        loadConfig(showErrors: true)
+    }
+
+    /// Opens config.json in the app the user has set as default for .json files;
+    /// falls back to the default text editor if no app is registered for JSON.
+    @objc func editConfig() {
+        if NSWorkspace.shared.urlForApplication(toOpen: Paths.config) != nil {
+            NSWorkspace.shared.open(Paths.config)
+        } else {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            p.arguments = ["-t", Paths.config.path]
+            try? p.run()
+        }
+    }
+
+    @objc func revealConfig() { NSWorkspace.shared.activateFileViewerSelecting([Paths.config]) }
+
+    /// Launch at login via LaunchAgent: starts at login and restarts automatically after a crash.
+    @objc func toggleLogin() {
+        let fm = FileManager.default
+        let label = "at.local.nurdlets"
+        let uid = getuid()
+        if fm.fileExists(atPath: Paths.launchAgent.path) {
+            try? fm.removeItem(at: Paths.launchAgent)
+            return  // the running instance stays active until it quits
+        }
+        let exe = Bundle.main.executablePath ?? ""
+        let plist: [String: Any] = [
+            "Label": label,
+            "ProgramArguments": [exe],
+            "RunAtLoad": true,
+            "KeepAlive": ["SuccessfulExit": false],
+            "ProcessType": "Interactive",
+            "LimitLoadToSessionType": "Aqua",
+        ]
+        do {
+            try fm.createDirectory(at: Paths.launchAgent.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: Paths.launchAgent)
+            _ = uid
+        } catch {
+            alert("Autostart", "LaunchAgent konnte nicht angelegt werden: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Peek
+
+    /// Menu bar click / menu item / remote control: show all Nurdlets, or hide them if already shown.
+    @objc func peekNow() {
+        if peekActive { endPeek() } else { startPeek(hold: false) }
+    }
+
+    /// hold = true: stay in front until endPeek() (shortcut held down).
+    func startPeek(hold: Bool) {
+        guard !editing, !nurdlets.isEmpty else { return }
+        peekTimer?.invalidate()
+        peekTimer = nil
+        if !peekActive {
+            peekActive = true
+            statusItem.button?.image = menuBarIcon(filled: true)
+            veils = peekVeil > 0 ? NSScreen.screens.map { PeekVeil(screen: $0) { [weak self] in self?.endPeek() } } : []
+            let veilAlpha = CGFloat(peekVeil)
+            for v in veils {
+                v.orderFrontRegardless()
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.3
+                    v.animator().alphaValue = veilAlpha
+                }
+            }
+            for (i, n) in nurdlets.enumerated() { n.beginPeek(delay: Double(i) * 0.035) }
+        }
+        if !hold { schedulePeekEnd() }
+    }
+
+    func schedulePeekEnd() {
+        peekTimer?.invalidate()
+        peekTimer = Timer.scheduledTimer(withTimeInterval: max(0.5, peekSeconds), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.endPeek() }
+        }
+    }
+
+    func endPeek() {
+        guard peekActive else { return }
+        peekActive = false
+        statusItem.button?.image = menuBarIcon(filled: false)
+        peekTimer?.invalidate()
+        peekTimer = nil
+        let old = veils
+        veils = []
+        for v in old {
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.35
+                v.animator().alphaValue = 0
+            }, completionHandler: { v.orderOut(nil) })
+        }
+        nurdlets.forEach { $0.endPeek() }
+    }
+
+    /// Tap: show for peekSeconds. Hold: show while held. Tap again while shown: hide.
+    func hotKeyPressed() {
+        if peekActive && peekTimer != nil {
+            hotKeyEndsPeek = true
+            endPeek()
+            return
+        }
+        hotKeyEndsPeek = false
+        hotKeyDownAt = Date()
+        startPeek(hold: true)
+    }
+
+    func hotKeyReleased() {
+        if hotKeyEndsPeek { hotKeyEndsPeek = false; return }
+        guard peekActive else { return }
+        let held = Date().timeIntervalSince(hotKeyDownAt ?? Date())
+        if held > 0.45 { endPeek() } else { schedulePeekEnd() }
+    }
+
+    /// (Re-)registers the global shortcut when the config value changes.
+    func updateHotKey() {
+        let text = appConfig.peekHotkey ?? "ctrl+opt+cmd+n"
+        guard text != registeredHotKey else { return }
+        registeredHotKey = text
+        hotKey = nil
+        hotKeySpec = nil
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard let spec = HotKeySpec(text) else {
+            alert("Tastenkombination", "„\(text)“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+n\"")
+            return
+        }
+        guard let hk = HotKey(spec) else {
+            alert("Tastenkombination", "\(spec.display) ist bereits von einer anderen App belegt.\nIn config.json unter \"peekHotkey\" eine andere wählen.")
+            return
+        }
+        hk.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotKeyPressed() } }
+        hk.onRelease = { [weak self] in MainActor.assumeIsolated { self?.hotKeyReleased() } }
+        hotKey = hk
+        hotKeySpec = spec
+    }
+
+    @objc func quit() { NSApp.terminate(nil) }
+
+    func alert(_ title: String, _ text: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.alertStyle = .warning
+        a.runModal()
+    }
+}
+
+// MARK: - Start
+
+let app = NSApplication.shared
+let controller = MainActor.assumeIsolated { AppController() }
+app.delegate = controller
+app.setActivationPolicy(.accessory)
+app.run()
