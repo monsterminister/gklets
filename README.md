@@ -65,6 +65,7 @@ Global settings:
 | `peekHotkey` | Global shortcut to show all Nurdlets, e.g. `ctrl+opt+cmd+n`, `cmd+shift+space`, `ctrl+f12`. Modifiers: `ctrl`, `opt`, `cmd`, `shift`; keys: `a`–`z`, `0`–`9`, `space`, `f1`–`f12` (US key positions). Empty string = off. | `ctrl+opt+cmd+n` |
 | `peekSeconds` | How long the Nurdlets stay in front after a tap or click | 2 |
 | `peekVeil` | Strength of the frosted background while peeking: `0` = none, `1` = full blur | 0.5 |
+| `peekColor` | Tint of that background, `#RRGGBB` or `#RRGGBBAA` (AA = opacity), e.g. `#1E3A8A55` for a blue tint | `#00000033` |
 
 ## Bundled scripts
 On first launch, Nurdlets copies its example scripts to `~/.config/nurdlets/scripts/` (existing files are never overwritten):

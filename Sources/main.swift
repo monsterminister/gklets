@@ -40,6 +40,7 @@ struct AppConfig: Codable {
     var peekHotkey: String?    // global shortcut to show all Nurdlets, e.g. "ctrl+opt+cmd+n" ("" = off)
     var peekSeconds: Double?   // how long they stay in front, default 2
     var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
+    var peekColor: String?     // tint of that background, "#RRGGBB" or "#RRGGBBAA", default "#00000033"
 }
 
 enum Paths {
@@ -888,7 +889,7 @@ final class PeekVeilView: NSVisualEffectView {
 
 @MainActor
 final class PeekVeil: NSWindow {
-    init(screen: NSScreen, onClick: @escaping () -> Void) {
+    init(screen: NSScreen, tint tintColor: NSColor, onClick: @escaping () -> Void) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
@@ -906,7 +907,7 @@ final class PeekVeil: NSWindow {
         blur.onClick = onClick
         let tint = NSView(frame: blur.bounds)
         tint.wantsLayer = true
-        tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.2).cgColor
+        tint.layer?.backgroundColor = tintColor.cgColor
         tint.autoresizingMask = [.width, .height]
         blur.addSubview(tint)
         contentView = blur
@@ -1375,7 +1376,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !peekActive {
             peekActive = true
             statusItem.button?.image = menuBarIcon(filled: true)
-            veils = peekVeil > 0 ? NSScreen.screens.map { PeekVeil(screen: $0) { [weak self] in self?.endPeek() } } : []
+            let tint = parseColor(appConfig.peekColor, fallback: NSColor.black.withAlphaComponent(0.2))
+            veils = peekVeil > 0 ? NSScreen.screens.map { PeekVeil(screen: $0, tint: tint) { [weak self] in self?.endPeek() } } : []
             let veilAlpha = CGFloat(peekVeil)
             for v in veils {
                 v.orderFrontRegardless()

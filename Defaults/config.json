@@ -35,6 +35,7 @@
   "peekHotkey": "ctrl+opt+cmd+n",   // shortcut to show all Nurdlets: ctrl/opt/cmd/shift + a–z, 0–9, space, f1–f12; "" = off
   "peekSeconds": 2,   // how long they stay in front after a tap or click
   "peekVeil": 0.5,   // frosted background while peeking: 0 = none … 1 = full
+  "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
   "nurdlets": [
     {
       "name": "Uhr",
