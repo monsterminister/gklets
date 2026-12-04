@@ -21,6 +21,7 @@ If you can write it in the Terminal, you can put it on your desktop.
 ## Features
 
 - **Any shell command as a widget** – clock, calendar, system info, weather, ping, disk space, your own scripts …
+- **Pictures, webcams and cameras** – show an image file, a picture from the web that refreshes (webcams, satellite images) or the camera connected to your Mac
 - **Stays put on every screen** – anchor a Gklet to one of 9 positions (corners, edges, center); it keeps its place when you switch between your laptop and a big monitor
 - **Edit mode** – drag and resize Gklets with the mouse, pick positions and text alignment in a small panel
 - **Peek** – click the menu bar icon or press **⌃⌥⌘Space** to bring all Gklets in front of your windows for a moment
@@ -99,11 +100,13 @@ The smallest possible Gklet:
 | Field | Meaning | Default |
 |---|---|---|
 | `name` | Display name in the menu | |
-| `type` | `shell` or `image` | `shell` |
+| `type` | `shell`, `image` (file or URL) or `camera` (a camera connected to the Mac) | `shell` |
 | `enabled` | active? | `true` |
 | `command` | Shell command (zsh) | |
-| `path` | Image file or URL (for `image`) | |
-| `interval` | Seconds between refreshes (0 = run once) | 10 |
+| `path` | Image file or URL (for `image`); web images are always fetched fresh, so webcams stay current | |
+| `camera` | For `camera`: part of the camera's name, e.g. `FaceTime`, `Logitech`, `iPhone` (empty = any) | any |
+| `mirror` | For `camera`: mirror the picture | `true` |
+| `interval` | Seconds between refreshes (0 = run once; for `camera`: 0 = live video) | 10 |
 | `timeout` | Command is terminated after this many seconds | 10 |
 | `onClick` | Shell command run on click, e.g. `open -b com.apple.iCal` (Calendar) or `open -a Terminal`. Without `onClick`, Gklets are click-through. | – |
 | `aboveIcons` | `true` = this Gklet sits above the desktop icons, so clicks reach it directly. Overrides the global setting. | global value |
@@ -138,7 +141,9 @@ On first launch, Gklets copies its scripts to `~/.config/gklets/scripts/` (exist
 - **`calendar.sh`** – month calendar: week start (Monday/Sunday), highlight style for today, dimmed weekends, ISO week numbers, Austrian public holidays, language. Pass a date to show another month: `calendar.sh 2027-04-15`.
 - **`sysinfo.sh`** – machine, network, memory, disk, battery, load and uptime, with many variants.
 
-**Example Gklets** – commented out at the end of the Gklet list in `config.json`: world clock, top memory, disks, battery bar, online status (ping), computer label (name and IP in big letters, handy on lab computers), countdown, now playing (Music) and an image (a weather card from wttr.in – any picture file or URL works). Remove the `//` in front of an entry's lines to enable it.
+**Example Gklets** – commented out at the end of the Gklet list in `config.json`: world clock, top memory, disks, battery bar, online status (ping), computer label (name and IP in big letters, handy on lab computers), countdown, now playing (Music), a weather card from wttr.in, a sample **picture** that ships with Gklets, the **Earth** live from the NOAA weather satellite GOES-19 (public domain), a public **webcam** (Zugspitze) and the **camera** of your Mac. Remove the `//` in front of an entry's lines to enable it.
+
+A camera Gklet needs your permission once (macOS asks; you can change it later under System Settings → Privacy & Security → Camera). With `"interval": 0` it shows live video and the camera stays on; with e.g. `"interval": 60` it takes a snapshot every minute and the camera is on only for a moment.
 
 ## Writing your own Gklets
 

@@ -22,6 +22,8 @@ struct GkletConfig: Codable {
     var screen: Int?           // 0 = main display
     var anchor: String?        // topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
     var onClick: String?       // shell command run on click, e.g. "open -b com.apple.iCal"
+    var camera: String?        // camera: part of the camera's name, e.g. "FaceTime", "Logitech", "iPhone" (default: any)
+    var mirror: Bool?          // camera: mirror the picture like a mirror (default true)
     var aboveIcons: Bool?      // true = above the desktop icons (directly clickable), overrides the global setting
     var font: String?          // font name, "system" or "mono" (default)
     var fontSize: Double?
@@ -62,6 +64,7 @@ enum Paths {
         ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/gklets", isDirectory: true)
     static let config = dir.appendingPathComponent("config.json")
     static let scripts = dir.appendingPathComponent("scripts", isDirectory: true)
+    static let images = dir.appendingPathComponent("images", isDirectory: true)
     static let launchAgent = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/LaunchAgents/at.local.gklets.plist")
 }
@@ -493,6 +496,12 @@ final class Gklet {
     }
 
     var isImage: Bool { (config.type ?? "shell").lowercased() == "image" }
+    var isCamera: Bool { (config.type ?? "shell").lowercased() == "camera" }
+    /// interval 0 → live video, otherwise a snapshot every interval seconds
+    var isLiveCamera: Bool { isCamera && (config.interval ?? 10) == 0 }
+    private var camera: CameraFeed?
+    private let cameraView = CameraLiveView(frame: .zero)
+    private let cameraMessage = NSTextField(wrappingLabelWithString: "")
     var displayName: String { config.name ?? "Gklet \(index + 1)" }
     static let margin: Double = 24
 
@@ -504,7 +513,8 @@ final class Gklet {
         container.subviews.forEach { $0.removeFromSuperview() }
 
         let pad = CGFloat(c.padding ?? 0)
-        let content: NSView = isImage ? imageView : label
+        let content: NSView = isLiveCamera ? cameraView : (isImage || isCamera) ? imageView : label
+        container.layer?.masksToBounds = isCamera || isImage   // rounded corners also clip pictures
         content.translatesAutoresizingMaskIntoConstraints = false
         overlay.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(content)
@@ -519,8 +529,21 @@ final class Gklet {
             overlay.topAnchor.constraint(equalTo: container.topAnchor),
             overlay.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
-        if isImage {
-            imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -pad).isActive = true
+        if isImage || isCamera {
+            content.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -pad).isActive = true
+        }
+        if isCamera {   // hint text (no permission, camera not found) on top of the picture
+            cameraMessage.font = .systemFont(ofSize: 12)
+            cameraMessage.textColor = .white
+            cameraMessage.alignment = .center
+            cameraMessage.isHidden = true
+            cameraMessage.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(cameraMessage, positioned: .below, relativeTo: overlay)
+            NSLayoutConstraint.activate([
+                cameraMessage.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 10),
+                cameraMessage.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
+                cameraMessage.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            ])
         }
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
@@ -580,23 +603,33 @@ final class Gklet {
     func stop() {
         timer?.invalidate()
         timer = nil
+        camera?.stop()
+        camera = nil
         window.orderOut(nil)
     }
 
     func refresh() {
         guard !running, let ctl = controller else { return }
+        if isCamera { return refreshCamera() }
         if isImage {
             guard let src = config.path, !src.isEmpty else { return }
             running = true
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                let url: URL? = src.contains("://")
-                    ? URL(string: src)
-                    : URL(fileURLWithPath: (src as NSString).expandingTildeInPath)
-                let img = url.flatMap { NSImage(contentsOf: $0) }
+            let done: (NSImage?) -> Void = { [weak self] img in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.running = false
                     if let img { self.imageView.image = img }
+                }
+            }
+            if src.contains("://"), let url = URL(string: src) {
+                // web images (webcams, satellite pictures): always fetch a fresh copy, never from a cache
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData,
+                                         timeoutInterval: config.timeout ?? 15)
+                request.setValue("Gklets", forHTTPHeaderField: "User-Agent")
+                URLSession.shared.dataTask(with: request) { data, _, _ in done(data.flatMap { NSImage(data: $0) }) }.resume()
+            } else {
+                DispatchQueue.global(qos: .utility).async {
+                    done(NSImage(contentsOf: URL(fileURLWithPath: (src as NSString).expandingTildeInPath)))
                 }
             }
         } else {
@@ -626,6 +659,38 @@ final class Gklet {
     }
 
     func setSelected(_ on: Bool) { overlay.selected = on }
+
+    /// Camera Gklets: asks for permission once, then shows live video or takes a snapshot.
+    private func refreshCamera() {
+        CameraFeed.withPermission { [weak self] ok in
+            guard let self else { return }
+            guard ok else { return self.showCameraMessage(CameraError.denied.message) }
+            if self.camera == nil {
+                guard let device = CameraFeed.device(named: self.config.camera),
+                      let feed = CameraFeed(device: device, mirror: self.config.mirror ?? true) else {
+                    return self.showCameraMessage(CameraError.notFound(self.config.camera).message)
+                }
+                self.camera = feed
+                if self.isLiveCamera { self.cameraView.previewLayer = feed.makePreviewLayer() }
+            }
+            self.showCameraMessage(nil)
+            if self.isLiveCamera {
+                self.camera?.startLive()
+            } else if !self.running {
+                self.running = true
+                self.camera?.snapshot { [weak self] image in
+                    guard let self else { return }
+                    self.running = false
+                    if let image { self.imageView.image = NSImage(cgImage: image, size: .zero) }
+                }
+            }
+        }
+    }
+
+    private func showCameraMessage(_ text: String?) {
+        cameraMessage.stringValue = text ?? ""
+        cameraMessage.isHidden = text == nil
+    }
 
     /// Brings the Gklet in front of all windows: fade in and grow gently from 94 % to 100 %.
     func beginPeek(delay: TimeInterval) {
@@ -1318,14 +1383,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func ensureConfigExists() {
         let fm = FileManager.default
         migrateFromPredecessors()
-        try? fm.createDirectory(at: Paths.scripts, withIntermediateDirectories: true)
-        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("scripts"),
-           let files = try? fm.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil) {
+        // bundled scripts and sample images; files that are missing are added, existing ones stay untouched
+        for (folder, target, executable) in [("scripts", Paths.scripts, true), ("images", Paths.images, false)] {
+            try? fm.createDirectory(at: target, withIntermediateDirectories: true)
+            guard let bundled = Bundle.main.resourceURL?.appendingPathComponent(folder),
+                  let files = try? fm.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil) else { continue }
             for src in files {
-                let dst = Paths.scripts.appendingPathComponent(src.lastPathComponent)
+                let dst = target.appendingPathComponent(src.lastPathComponent)
                 guard !fm.fileExists(atPath: dst.path) else { continue }
                 try? fm.copyItem(at: src, to: dst)
-                try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst.path)
+                if executable { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst.path) }
             }
         }
         if !fm.fileExists(atPath: Paths.config.path) {

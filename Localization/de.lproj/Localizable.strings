@@ -59,3 +59,6 @@
 "Keyboard shortcut" = "Tastenkombination";
 "“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+space\"" = "„%@“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+space\"";
 "%@ is already used by another app.\nChoose a different one under \"peekHotkey\" in config.json." = "%@ ist bereits von einer anderen App belegt.\nIn config.json unter \"peekHotkey\" eine andere wählen.";
+"Camera access is not allowed – System Settings → Privacy & Security → Camera" = "Kein Kamera-Zugriff – Systemeinstellungen → Datenschutz & Sicherheit → Kamera";
+"Camera “%@” not found" = "Kamera „%@“ nicht gefunden";
+"No camera found" = "Keine Kamera gefunden";
