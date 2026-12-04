@@ -2,13 +2,19 @@
 
 **Shell output on your Mac desktop – a lightweight, native successor to GeekTool.**
 
-![Clock, date and weather as a Gklet](docs/hero.png)
+![Clock, date and weather as a Gklet](docs/hero.jpg)
 
 Remember GeekTool and its *geeklets*? Gklets brings the idea back for current macOS: every **Gklet** is a small desktop widget that shows the output of a shell command (or an image) and refreshes it at the interval you choose. No web views, no frameworks, no dependencies – one native Swift/AppKit app that uses almost no CPU.
 
 If you can write it in the Terminal, you can put it on your desktop.
 
-![A desktop with several Gklets](docs/screenshot.png)
+![A desktop with many Gklets: clock and weather, calendar, world clock, disks, top memory, system info, online status and battery](docs/screenshot.jpg)
+
+### Your desktop, your layout
+
+| Just the essentials | Arranged your way |
+|---|---|
+| ![Only clock, weather and calendar](docs/minimal.jpg) | ![The same Gklets in a different arrangement](docs/arranged.jpg) |
 
 ## Features
 
@@ -64,6 +70,8 @@ Gklets live on the desktop, behind your windows. To glance at them:
 They fade in front of a frosted, slightly tinted screen and go back afterwards. Clicking the background ends the peek early; Gklets with a click action are clickable while shown.
 
 ### Edit mode
+![Edit mode with the Gklet Position panel](docs/edit-mode.jpg)
+
 Right-click the menu bar icon → **Edit Mode**. Drag Gklets with the mouse and resize them at the bottom-right corner; positions are saved automatically. In the **Gklet Position** panel, click a Gklet (orange frame) and then
 - pick one of **9 positions** (left/center/right × top/middle/bottom) – the Gklet stays in that corner on every screen size,
 - pick the **text alignment** (left, center, right),
