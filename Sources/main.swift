@@ -29,9 +29,18 @@ struct GkletConfig: Codable {
     var color: String?         // #RRGGBB or #RRGGBBAA
     var background: String?
     var align: String?         // left | center | right
+    var lineStyles: [LineStyle]?  // per output line: font, fontSize, fontWeight, color (the last one repeats)
     var shadow: Bool?
     var cornerRadius: Double?
     var padding: Double?
+}
+
+/// Font and color for one output line; missing values come from the Gklet itself.
+struct LineStyle: Codable {
+    var font: String?
+    var fontSize: Double?
+    var fontWeight: String?
+    var color: String?
 }
 
 struct AppConfig: Codable {
@@ -131,10 +140,12 @@ func parseColor(_ hex: String?, fallback: NSColor) -> NSColor {
     return NSColor(srgbRed: r, green: g, blue: b, alpha: a)
 }
 
-func makeFont(_ c: GkletConfig) -> NSFont {
-    let size = CGFloat(c.fontSize ?? 13)
-    let weight: NSFont.Weight = {
-        switch (c.fontWeight ?? "regular").lowercased() {
+func makeFont(_ c: GkletConfig) -> NSFont { makeFont(name: c.font, size: c.fontSize, weight: c.fontWeight) }
+
+func makeFont(name: String?, size: Double?, weight: String?) -> NSFont {
+    let size = CGFloat(size ?? 13)
+    let w: NSFont.Weight = {
+        switch (weight ?? "regular").lowercased() {
         case "ultralight": return .ultraLight
         case "thin": return .thin
         case "light": return .light
@@ -146,10 +157,10 @@ func makeFont(_ c: GkletConfig) -> NSFont {
         default: return .regular
         }
     }()
-    switch (c.font ?? "mono").lowercased() {
-    case "mono", "monospace": return .monospacedSystemFont(ofSize: size, weight: weight)
-    case "system": return .systemFont(ofSize: size, weight: weight)
-    default: return NSFont(name: c.font!, size: size) ?? .monospacedSystemFont(ofSize: size, weight: weight)
+    switch (name ?? "mono").lowercased() {
+    case "mono", "monospace": return .monospacedSystemFont(ofSize: size, weight: w)
+    case "system": return .systemFont(ofSize: size, weight: w)
+    default: return NSFont(name: name!, size: size) ?? .monospacedSystemFont(ofSize: size, weight: w)
     }
 }
 
@@ -190,20 +201,23 @@ func xterm256(_ n: Int) -> NSColor {
 
 /// Converts text with ANSI codes into attributed text.
 /// Supports: bold, dim, italic, underline, inverse, 16/256/RGB colors.
-func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSTextAlignment) -> NSAttributedString {
+func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSTextAlignment,
+                    lineFonts: [NSFont] = [], lineColors: [NSColor?] = []) -> NSAttributedString {
     let para = NSMutableParagraphStyle()
     para.alignment = alignment
     let out = NSMutableAttributedString()
     var fg: NSColor?, bg: NSColor?
     var bold = false, dim = false, italic = false, underline = false, inverse = false
+    var line = 0   // index of the output line being emitted (for lineFonts/lineColors; the last one repeats)
 
     func attrs() -> [NSAttributedString.Key: Any] {
-        var f = font
+        var f = lineFonts.isEmpty ? font : lineFonts[min(line, lineFonts.count - 1)]
+        let lineColor = lineColors.isEmpty ? nil : lineColors[min(line, lineColors.count - 1)]
         if bold { f = NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) }
         if italic { f = NSFontManager.shared.convert(f, toHaveTrait: .italicFontMask) }
-        var text = fg ?? color
+        var text = fg ?? lineColor ?? color
         var back = bg
-        if inverse { back = fg ?? color; text = bg ?? .black }
+        if inverse { back = fg ?? lineColor ?? color; text = bg ?? .black }
         if dim { text = text.withAlphaComponent(text.alphaComponent * 0.5) }
         var a: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: text, .paragraphStyle: para]
         if let back { a[.backgroundColor] = back }
@@ -215,8 +229,15 @@ func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSText
     var pos = 0
     func emit(upTo end: Int) {
         guard end > pos else { return }
-        out.append(NSAttributedString(string: ns.substring(with: NSRange(location: pos, length: end - pos)),
-                                      attributes: attrs()))
+        let chunk = ns.substring(with: NSRange(location: pos, length: end - pos))
+        // split at line breaks so every line gets its own style
+        for (i, part) in chunk.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            if i > 0 {
+                out.append(NSAttributedString(string: "\n", attributes: attrs()))
+                line += 1
+            }
+            if !part.isEmpty { out.append(NSAttributedString(string: String(part), attributes: attrs())) }
+        }
     }
     for m in sgrRegex.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
         emit(upTo: m.range.location)
@@ -578,9 +599,13 @@ final class Gklet {
 
     /// Renders the output with font, color, alignment and ANSI codes.
     private func render() {
-        label.attributedStringValue = ansiAttributed(output, font: makeFont(config),
-                                                     color: parseColor(config.color, fallback: .white),
-                                                     alignment: label.alignment)
+        let base = parseColor(config.color, fallback: .white)
+        let styles = config.lineStyles ?? []
+        label.attributedStringValue = ansiAttributed(
+            output, font: makeFont(config), color: base, alignment: label.alignment,
+            lineFonts: styles.map { makeFont(name: $0.font ?? config.font, size: $0.fontSize ?? config.fontSize,
+                                             weight: $0.fontWeight ?? config.fontWeight) },
+            lineColors: styles.map { $0.color.map { parseColor($0, fallback: base) } })
     }
 
     func setSelected(_ on: Bool) { overlay.selected = on }

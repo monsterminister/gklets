@@ -59,6 +59,7 @@ The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and traili
 | `color`, `background` | `#RRGGBB` or `#RRGGBBAA` | white / transparent |
 | `align` | `left`, `center`, `right` | `left` |
 | `shadow`, `cornerRadius`, `padding` | Appearance | off / 0 / 0 |
+| `lineStyles` | A style per output line: `[{ "fontSize": 96, "fontWeight": "thin" }, { "fontSize": 22, "color": "#FFFFFFCC" }]`. Each entry may set `font`, `fontSize`, `fontWeight`, `color`; the last one repeats for further lines. | – |
 
 Global settings:
 | Field | Meaning | Default |
@@ -75,6 +76,8 @@ Global settings:
 On first launch, Gklets copies its example scripts to `~/.config/gklets/scripts/` (existing files are never overwritten):
 
 - **`sysinfo.sh`** – machine, network, memory, disk, battery, load and uptime. Each section lists ready-made variants as comments; remove the leading `# ` to enable one.
+- **`clock.sh`** – time, date and weather, one per line; the default config styles each line via `lineStyles` (big thin clock, smaller date and weather). Variants for seconds, 12-hour clock and date formats; the date follows the system language.
+- **`weather.sh`** – weather from [wttr.in](https://wttr.in) (no API key): icon, temperature, condition, wind, humidity, sunrise and sunset. Place, units and the shown fields are set at the top; results are cached for 15 minutes, and the last known weather is shown when offline.
 - **`calendar.sh`** – month calendar with settings at the top: week start (Monday/Sunday), highlight style for today, dimmed weekends, ISO week numbers, Austrian public holidays, language. Pass a date to show another month: `calendar.sh 2027-04-15`.
 
 The templates live in `Defaults/scripts/` and ship inside the app bundle.

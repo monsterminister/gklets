@@ -26,6 +26,8 @@
 //    shadow          true = soft text shadow
 //    cornerRadius    rounded corners in points
 //    padding         inner margin in points
+//    lineStyles      a style per output line, e.g. [{ "fontSize": 96 }, { "fontSize": 22, "color": "#FFFFFFCC" }]
+//                    – each may set font, fontSize, fontWeight, color; the last style repeats
 //
 //  Tip: position, size, anchor and alignment are easiest to set in edit mode
 //  (right-click the menu bar icon → Bearbeitungsmodus).
@@ -40,38 +42,26 @@
   "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
   "gklets": [
     {
-      "name": "Uhr",
-      "command": "date '+%H:%M'",
+      "name": "Uhr & Wetter",
+      "command": "\"{{SCRIPTS}}/clock.sh\"",
       "interval": 5,
+      "timeout": 15,
       "onClick": "open -b com.apple.clock",
       "anchor": "top",
       "x": 0,
-      "y": 20,
-      "width": 360,
-      "height": 120,
+      "y": 10,
+      "width": 640,
+      "height": 210,
       "font": "system",
-      "fontSize": 96,
-      "fontWeight": "thin",
       "color": "#FFFFFFEE",
       "align": "center",
-      "shadow": true
-    },
-    {
-      "name": "Datum",
-      "command": "LC_ALL=de_AT.UTF-8 date '+%A, %e. %B %Y'",
-      "interval": 60,
-      "onClick": "open -b com.apple.iCal",
-      "anchor": "top",
-      "x": 0,
-      "y": 140,
-      "width": 500,
-      "height": 34,
-      "font": "system",
-      "fontSize": 22,
-      "fontWeight": "light",
-      "color": "#FFFFFFCC",
-      "align": "center",
-      "shadow": true
+      "shadow": true,
+      "lineStyles": [   // one style per output line: time, date, weather, weather details
+        { "fontSize": 96, "fontWeight": "thin" },
+        { "fontSize": 22, "fontWeight": "light", "color": "#FFFFFFCC" },
+        { "fontSize": 18, "fontWeight": "regular" },
+        { "fontSize": 13, "fontWeight": "regular", "color": "#FFFFFFAA" }
+      ]
     },
     {
       "name": "Kalender",
@@ -122,23 +112,6 @@
       "background": "#00000055",
       "cornerRadius": 10,
       "padding": 10
-    },
-    {
-      "name": "Wetter (wttr.in)",
-      "enabled": false,
-      "command": "curl -s --max-time 8 'https://wttr.in/Wien?format=%l:+%c+%t+%w&lang=de'",
-      "interval": 1800,
-      "onClick": "open -b com.apple.weather",
-      "anchor": "topRight",
-      "x": 24,
-      "y": 24,
-      "width": 400,
-      "height": 30,
-      "font": "system",
-      "fontSize": 16,
-      "color": "#FFFFFFCC",
-      "align": "right",
-      "shadow": true
     }
   ]
 }
