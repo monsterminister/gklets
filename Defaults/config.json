@@ -41,6 +41,7 @@
   "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
   "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
   "gklets": [
+    // ── Gklet: Uhr & Wetter – time, date and weather (scripts clock.sh and weather.sh)
     {
       "name": "Uhr & Wetter",
       "command": "\"{{SCRIPTS}}/clock.sh\"",
@@ -63,6 +64,7 @@
         { "fontSize": 13, "fontWeight": "regular", "color": "#FFFFFFAA" }
       ]
     },
+    // ── Gklet: Kalender – month calendar with today highlighted (script calendar.sh)
     {
       "name": "Kalender",
       "command": "\"{{SCRIPTS}}/calendar.sh\"",
@@ -80,6 +82,7 @@
       "cornerRadius": 10,
       "padding": 10
     },
+    // ── Gklet: Top CPU – apps using the most CPU
     {
       "name": "Top CPU",
       "command": "ps -Aceo pcpu,comm -r | head -8",
@@ -96,6 +99,7 @@
       "cornerRadius": 10,
       "padding": 10
     },
+    // ── Gklet: Sysinfo – machine, network, memory, disk, battery and uptime (script sysinfo.sh)
     {
       "name": "Sysinfo",
       "command": "\"{{SCRIPTS}}/sysinfo.sh\"",
@@ -113,9 +117,9 @@
       "cornerRadius": 10,
       "padding": 10
     }
-    // ── More examples below: remove the "//" in front of the lines of an entry to enable it ──
+    // ── More Gklets below: remove the "//" in front of the lines of an entry to enable it ──
 	// ,
-    // ── example: world clock – the time in other cities (edit the list of cities)
+    // ── Gklet: world clock – the time in other cities (edit the list of cities)
     // {
     //   "name": "world clock",
     //   "command": "for z in \"Wien:Europe/Vienna\" \"New York:America/New_York\" \"Tokio:Asia/Tokyo\" \"Sydney:Australia/Sydney\"; do printf \"%-10s %s\\n\" \"${z%%:*}\" \"$(TZ=${z#*:} date \"+%H:%M  %a\")\"; done",
@@ -133,7 +137,7 @@
     //   "padding": 10
     // }
 	// ,
-    // ── example: top memory – apps using the most RAM
+    // ── Gklet: top memory – apps using the most RAM
     // {
     //   "name": "top memory",
     //   "command": "ps -Aceo rss=,comm= -m | head -6 | awk '{printf \"%6.0f MB  %s\\n\", $1/1024, substr(substr($0, index($0,$2)), 1, 34)}'",
@@ -151,7 +155,7 @@
     //   "padding": 10
     // }
 	// ,
-    // ── example: disks – free space on the internal and external drives
+    // ── Gklet: disks – free space on the internal and external drives
     // {
     //   "name": "disks",
     //   "command": "df -H -l | awk 'NR>1 && ($NF == \"/System/Volumes/Data\" || ($NF ~ /^\\/Volumes\\// && $NF !~ /Recovery|Preboot|Update|xarts|iSCPreboot|Hardware/)) {n=split($NF,a,\"/\"); name=($NF==\"/System/Volumes/Data\"?\"Macintosh HD\":a[n]); printf \"%-16s %5s of %5s  %s\\n\", name, $3, $2, $5}'",
@@ -169,7 +173,7 @@
     //   "padding": 10
     // }
 	// ,
-    // ── example: battery bar – green bar, red below 20 %
+    // ── Gklet: battery bar – green bar, red below 20 %
     // {
     //   "name": "battery bar",
     //   "command": "b=$(pmset -g batt | grep -Eo \"[0-9]+%; [a-zA-Z ]+\" | head -1); [ -z \"$b\" ] && { echo \"no battery\"; exit; }; p=${b%%%*}; n=$((p/5)); bar=$(printf \"%${n}s\" \"\"); rest=$(printf \"%$((20-n))s\" \"\"); c=32; [ $p -lt 20 ] && c=31; printf \"\\e[${c}m%s\\e[2m%s\\e[0m %s%%  %s\\n\" \"${bar// /█}\" \"${rest// /░}\" \"$p\" \"${b#*; }\"",
@@ -184,7 +188,7 @@
     //   "shadow": true
     // }
 	// ,
-    // ── example: online – is the internet reachable? (ping, green/red)
+    // ── Gklet: online – is the internet reachable? (ping, green/red)
     // {
     //   "name": "online",
     //   "command": "for h in 1.1.1.1 github.com; do ms=$(ping -c1 -t2 $h 2>/dev/null | awk -F\"/\" \"/round-trip/{printf \\\"%.0f\\\", \\$5}\"); if [ -n \"$ms\" ]; then printf \"\\e[32m●\\e[0m %-12s %s ms\\n\" $h $ms; else printf \"\\e[31m●\\e[0m %-12s offline\\n\" $h; fi; done",
@@ -202,7 +206,7 @@
     //   "padding": 10
     // }
 	// ,
-    // ── example: computer label – name and IP in big letters, handy on school/lab computers
+    // ── Gklet: computer label – name and IP in big letters, handy on school/lab computers
     // {
     //   "name": "computer label",
     //   "command": "scutil --get ComputerName; ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 'no network'",
@@ -222,7 +226,7 @@
     //   ]
     // }
 	// ,
-    // ── example: countdown – days until a date (set the date and the text)
+    // ── Gklet: countdown – days until a date (set the date and the text)
     // {
     //   "name": "countdown",
     //   "command": "t=2027-07-03; echo \"$(( ($(date -j -f %Y-%m-%d $t +%s) - $(date +%s)) / 86400 + 1 )) days until summer break\"",
@@ -240,7 +244,7 @@
     //   "shadow": true
     // }
 	// ,
-    // ── example: now playing – current song in Music (macOS asks once for permission to control Music)
+    // ── Gklet: now playing – current song in Music (macOS asks once for permission to control Music)
     // {
     //   "name": "now playing",
     //   "command": "osascript -e 'if application \"Music\" is running then tell application \"Music\" to if player state is playing then return \"♪ \" & (name of current track) & \" – \" & (artist of current track)' -e 'return \"\"'",
@@ -258,7 +262,7 @@
     //   "shadow": true
     // }
 	// ,
-    // ── example: image – shows a picture (file path or URL), e.g. a logo or a webcam image
+    // ── Gklet: image – shows a picture (file path or URL), e.g. a logo or a webcam image
     // {
     //   "name": "image",
     //   "type": "image",
