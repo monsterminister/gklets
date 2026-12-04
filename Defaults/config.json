@@ -30,7 +30,7 @@
 //                    – each may set font, fontSize, fontWeight, color, spaceBefore (points); the last style repeats
 //
 //  Tip: position, size, anchor and alignment are easiest to set in edit mode
-//  (right-click the menu bar icon → Bearbeitungsmodus).
+//  (right-click the menu bar icon → "Edit Mode" / "Bearbeitungsmodus").
 // ─────────────────────────────────────────────────────────────────────────────
 {
   "shell": "/bin/zsh",   // shell that runs the commands
@@ -41,6 +41,29 @@
   "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
   "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
   "gklets": [
+    // ── The Gklets ─────────────────────────────────────────────────────────────
+    //  Each entry between { and } is one Gklet; entries are separated by a comma.
+    //
+    //  Turn an entry off:  put "//" in front of all its lines, including the comma
+    //                      line above it (for the first entry: the one below it) –
+    //                      or set "enabled": false, or untick it in the menu.
+    //  Turn an entry on:   remove the "//" in front of its lines (and of the comma
+    //                      line above it).
+    //
+    //  Add a new Gklet directly in this file:
+    //    1. Copy an existing entry, from its "// ── Gklet:" line down to its "}".
+    //    2. Paste it at the end of the list, just before the closing "]", and put
+    //       a line with a comma "," between it and the entry above.
+    //    3. Change "name" and "command" – try the command in Terminal first.
+    //    4. Save. The new Gklet appears within 2 seconds; then place and size it
+    //       with the mouse in edit mode.
+    //  The smallest possible entry:
+    //    { "name": "uptime", "command": "uptime", "interval": 60,
+    //      "anchor": "center", "x": 0, "y": 0, "width": 420, "height": 30 }
+    //
+    //  Even easier: right-click the menu bar icon → "New Gklet …" ("Neues Gklet …").
+    //  It asks for name, command and interval and writes the entry for you.
+    // ───────────────────────────────────────────────────────────────────────────
     // ── Gklet: Uhr & Wetter – time, date and weather (scripts clock.sh and weather.sh)
     {
       "name": "Uhr & Wetter",
@@ -117,7 +140,6 @@
       "cornerRadius": 10,
       "padding": 10
     }
-    // ── More Gklets below: remove the "//" in front of the lines of an entry to enable it ──
 	// ,
     // ── Gklet: world clock – the time in other cities (edit the list of cities)
     // {
