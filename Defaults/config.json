@@ -5,14 +5,11 @@
 //
 //  Gklet fields (only x, y, width and height are required)
 //    name            name shown in the menu
-//    type            "shell" (default), "image" or "camera"
+//    type            "shell" (default) or "image"
 //    enabled         false = hidden (also toggled from the menu)
 //    command         shell command whose output is shown (ANSI colors work)
-//    path            image file or URL, for type "image"
-//    camera          for type "camera": part of the camera name, e.g. "FaceTime" (empty = any)
-//    mirror          for type "camera": mirror the picture (default true)
+//    path            image file or URL, for type "image" (web images are reloaded at each interval)
 //    interval        seconds between refreshes, 0 = run once        (default 10)
-//                    (camera: 0 = live video)
 //    timeout         seconds before a command is stopped            (default 10)
 //    onClick         command run on click, e.g. "open -b com.apple.iCal"
 //    aboveIcons      true = above the desktop icons, so clicks reach it directly (overrides the global setting)
@@ -328,39 +325,8 @@
     //   "x": 24,
     //   "y": 0,
     //   "width": 260,
-    //   "height": 260
-    // }
-	// ,
-    // ── Gklet: webcam – a public webcam picture, here the Zugspitze (foto-webcam.eu); any webcam that offers a JPEG URL works – please respect the operator's terms
-    // {
-    //   "name": "webcam",
-    //   "type": "image",
-    //   "path": "https://www.foto-webcam.eu/webcam/zugspitze/current/1200.jpg",
-    //   "interval": 600,
-    //   "timeout": 30,
-    //   "onClick": "open https://www.foto-webcam.eu/webcam/zugspitze/",
-    //   "anchor": "bottomRight",
-    //   "x": 24,
-    //   "y": 110,
-    //   "width": 400,
-    //   "height": 225,
-    //   "background": "#00000033",
-    //   "cornerRadius": 12
-    // }
-	// ,
-    // ── Gklet: camera – picture of a camera connected to this Mac: "interval": 0 = live video, otherwise a snapshot every n seconds; "camera" = part of its name (e.g. "FaceTime", "Logitech", "iPhone"); macOS asks once for permission
-    // {
-    //   "name": "camera",
-    //   "type": "camera",
-    //   "interval": 60,
-    //   "camera": "",
-    //   "mirror": true,
-    //   "anchor": "topRight",
-    //   "x": 24,
-    //   "y": 140,
-    //   "width": 320,
-    //   "height": 180,
-    //   "cornerRadius": 12
+    //   "height": 260,
+    //   "cornerRadius": 130
     // }
   ]
 }

@@ -8,7 +8,7 @@ WORK=$(mktemp -d /tmp/gklets-build.XXXX)
 APP="$WORK/Gklets.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 -target arm64-apple-macos14 \
-  -framework AppKit -framework AVFoundation -framework CoreImage \
+  -framework AppKit \
   Sources/*.swift -o "$APP/Contents/MacOS/Gklets"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -25,7 +25,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
-  <key>NSCameraUsageDescription</key><string>Gklets shows the picture of a connected camera in a camera Gklet.</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
