@@ -1541,7 +1541,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusItemClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        statusItem.button?.toolTip = L("Click: show all Gklets · Right-click: menu")
+        updateToolTip()
     }
 
     /// Left click shows all Gklets; right click, ⌃-click or ⌥-click (and any click in edit mode) opens the menu.
@@ -1562,16 +1562,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let peek = item(L("Show All Gklets"), #selector(peekNow), hotKeySpec?.menuKey ?? "")
-        if let spec = hotKeySpec { peek.keyEquivalentModifierMask = spec.menuModifiers }
-        menu.addItem(peek)
+        // kept slim on purpose: no key-equivalent column (the peek shortcut is in the icon's tooltip)
+        menu.addItem(item(L("Show All Gklets"), #selector(peekNow), ""))
         menu.addItem(.separator())
-        let edit = item(editing ? L("Stop Editing") : L("Edit Mode (move/resize)"), #selector(toggleEditing), "e")
+        let edit = item(editing ? L("Stop Editing") : L("Edit Mode"), #selector(toggleEditing), "")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
-        menu.addItem(item(L("New Gklet …"), #selector(newGklet), "n"))
-        menu.addItem(item(L("Refresh All"), #selector(refreshAll), "r"))
-        menu.addItem(item(L("Reload Configuration"), #selector(reload), "l"))
+        menu.addItem(item(L("New Gklet …"), #selector(newGklet), ""))
+        menu.addItem(item(L("Refresh All"), #selector(refreshAll), ""))
+        menu.addItem(item(L("Reload Configuration"), #selector(reload), ""))
         menu.addItem(.separator())
 
         let header = NSMenuItem(title: "Gklets", action: nil, keyEquivalent: "")
@@ -1585,13 +1584,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(mi)
         }
         menu.addItem(.separator())
-        menu.addItem(item(L("Edit config.json …"), #selector(editConfig), ","))
-        menu.addItem(item(L("Show Config Folder in Finder"), #selector(revealConfig), ""))
+        menu.addItem(item(L("Edit config.json …"), #selector(editConfig), ""))
+        menu.addItem(item(L("Config Folder"), #selector(revealConfig), ""))
         let login = item(L("Launch at Login"), #selector(toggleLogin), "")
         login.state = FileManager.default.fileExists(atPath: Paths.launchAgent.path) ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
-        menu.addItem(item(L("Quit Gklets"), #selector(quit), "q"))
+        menu.addItem(item(L("Quit Gklets"), #selector(quit), ""))
     }
 
     func item(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {
@@ -1806,8 +1805,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if held > 0.45 { endPeek() } else { schedulePeekEnd() }
     }
 
+    /// Tooltip of the menu bar icon, with the peek shortcut if one is set.
+    func updateToolTip() {
+        statusItem?.button?.toolTip = hotKeySpec.map {
+            String(format: L("Click or %@: show all Gklets · Right-click: menu"), $0.display)
+        } ?? L("Click: show all Gklets · Right-click: menu")
+    }
+
     /// (Re-)registers the global shortcut when the config value changes.
     func updateHotKey() {
+        defer { updateToolTip() }
         let text = appConfig.peekHotkey ?? "ctrl+opt+cmd+space"
         guard text != registeredHotKey else { return }
         registeredHotKey = text
