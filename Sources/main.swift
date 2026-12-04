@@ -688,10 +688,12 @@ final class FlippedView: NSView { override var isFlipped: Bool { true } }
 final class PositionPanel: NSPanel, NSWindowDelegate {
     var onAnchor: ((Anchor) -> Void)?
     var onAlign: ((String) -> Void)?
+    var onAboveIcons: ((Bool) -> Void)?
     var onDone: (() -> Void)?
     private var anchorButtons: [NSButton] = []
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
+    private let clickableBox = NSButton(checkboxWithTitle: "Direkt anklickbar", target: nil, action: nil)
     static let aligns = ["left", "center", "right"]
 
     init() {
@@ -745,6 +747,13 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         alignControl.target = self
         alignControl.action = #selector(alignChanged(_:))
         alignControl.frame = NSRect(x: left, y: 210, width: gridW, height: 26)
+
+        // clickable = rests above the desktop icons; only meaningful with an onClick action
+        clickableBox.target = self
+        clickableBox.action = #selector(clickableChanged(_:))
+        clickableBox.font = .systemFont(ofSize: 11)
+        clickableBox.frame = NSRect(x: left - 2, y: 246, width: gridW + 20, height: 18)
+        v.addSubview(clickableBox)
         v.addSubview(alignControl)
 
         let hint = NSTextField(wrappingLabelWithString:
@@ -753,7 +762,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         hint.textColor = .secondaryLabelColor
         // compute the height from the text so nothing gets cut off
         let hintH = ceil(hint.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: gridW, height: 1000)).height)
-        hint.frame = NSRect(x: left, y: 248, width: gridW, height: hintH)
+        hint.frame = NSRect(x: left, y: 274, width: gridW, height: hintH)
         v.addSubview(hint)
 
         let done = NSButton(title: "Fertig", target: self, action: #selector(doneClicked))
@@ -796,6 +805,11 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         } else {
             alignControl.selectedSegment = -1
         }
+        clickableBox.isEnabled = g?.hasClickAction == true
+        clickableBox.state = (g.map { $0.restingLevel == Gklet.aboveIconsLevel } ?? false) ? .on : .off
+        clickableBox.toolTip = g == nil || g!.hasClickAction
+            ? "Liegt über den Desktop-Symbolen, damit Klicks direkt ankommen. Sonst nur im Peek anklickbar."
+            : "Dieses Gklet hat keine Klick-Aktion (onClick in config.json)."
     }
 
     @objc private func anchorClicked(_ sender: NSButton) { onAnchor?(Anchor.allCases[sender.tag]) }
@@ -803,6 +817,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         guard sender.selectedSegment >= 0 else { return }
         onAlign?(PositionPanel.aligns[sender.selectedSegment])
     }
+    @objc private func clickableChanged(_ sender: NSButton) { onAboveIcons?(sender.state == .on) }
     @objc private func doneClicked() { onDone?() }
     func windowWillClose(_ notification: Notification) { onDone?() }
 }
@@ -1175,6 +1190,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let p = PositionPanel()
         p.onAnchor = { [weak self] a in self?.chooseAnchor(a) }
         p.onAlign = { [weak self] al in self?.chooseAlign(al) }
+        p.onAboveIcons = { [weak self] on in self?.chooseAboveIcons(on) }
         p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
         return p
     }()
@@ -1402,6 +1418,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gkletChanged(g)
     }
 
+    /// Per-Gklet "aboveIcons": takes effect when edit mode ends (in edit mode all Gklets float).
+    func chooseAboveIcons(_ on: Bool) {
+        guard let g = selected, g.index < appConfig.gklets.count else { return }
+        g.config.aboveIcons = on
+        appConfig.gklets[g.index].aboveIcons = on
+        saveGklet(g.index, keys: ["aboveIcons"])
+        panel.show(for: g)
+    }
+
     /// Writes position, size, anchor and alignment of a Gklet back to the config.
     func gkletChanged(_ g: Gklet) {
         guard g.index < appConfig.gklets.count else { return }
@@ -1436,6 +1461,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "anchor": json = c.anchor.map(JSONLiteral.string)
             case "align": json = c.align.map(JSONLiteral.string)
             case "enabled": json = JSONLiteral.bool(c.enabled ?? true)
+            case "aboveIcons": json = c.aboveIcons.map(JSONLiteral.bool)
             case "screen": json = String(c.screen ?? 0); insert = c.screen != nil
             default: break
             }

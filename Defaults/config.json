@@ -78,6 +78,7 @@
       "command": "\"{{SCRIPTS}}/calendar.sh\"",
       "interval": 600,
       "onClick": "open -b com.apple.iCal",
+      "aboveIcons": true,
       "anchor": "topLeft",
       "x": 24,
       "y": 24,

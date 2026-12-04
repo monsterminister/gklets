@@ -28,6 +28,7 @@ They fade in front of a frosted, slightly darkened screen and go back to the des
   The **Gklet-Position** panel appears alongside: click a Gklet (orange frame), then
   - pick one of 9 positions (left/center/right × top/middle/bottom) – the Gklet stays in that corner on every screen size
   - pick the text alignment inside the Gklet (left, center, right)
+  - tick **Direkt anklickbar** to keep a Gklet with a click action above the desktop icons, so a click reaches it directly (otherwise click actions work while peeking)
 
   When you drag a Gklet, its anchor is set automatically to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, it shows up on the main screen.
 - **Neues Gklet …** – enter a name, a command and an interval, try the command right in the dialog, then place the new Gklet with the mouse (it opens in edit mode, sized to its output)
