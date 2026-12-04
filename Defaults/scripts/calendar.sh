@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  Month calendar for Nurdlets – works on any Mac.
+#  Month calendar for Gklets – works on any Mac.
 #
 #  Customize: each setting below lists variants. To enable one, remove the
 #  leading "# " and comment out the line above it.

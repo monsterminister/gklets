@@ -2,7 +2,7 @@
 // formatting and key order written by the user are preserved.
 //
 // The file may be JSON5 (// and /* */ comments, trailing commas, single quotes,
-// unquoted keys). Only the structure needed to find "nurdlets"[i].key is parsed.
+// unquoted keys). Only the structure needed to find "gklets"[i].key is parsed.
 
 import Foundation
 
@@ -22,11 +22,11 @@ struct ConfigPatcher {
 
     // MARK: Public API
 
-    /// Sets `key` of the Nurdlet at `index` to the JSON literal `json` (e.g. `24`, `"top"`, `true`).
+    /// Sets `key` of the Gklet at `index` to the JSON literal `json` (e.g. `24`, `"top"`, `true`).
     /// If the key does not exist yet it is inserted, unless `insertIfMissing` is false.
     /// Returns false if the structure could not be understood (caller should fall back).
-    mutating func setNurdletValue(index: Int, key: String, json: String, insertIfMissing: Bool = true) -> Bool {
-        guard let objStart = nurdletObjectStart(index: index),
+    mutating func setGkletValue(index: Int, key: String, json: String, insertIfMissing: Bool = true) -> Bool {
+        guard let objStart = gkletObjectStart(index: index),
               let obj = members(ofObjectAt: objStart) else { return false }
 
         if let m = obj.members.first(where: { $0.key == key }) {
@@ -51,12 +51,12 @@ struct ConfigPatcher {
         return true
     }
 
-    /// Appends a new Nurdlet object to the "nurdlets" list. `fields` are complete
+    /// Appends a new Gklet object to the "gklets" list. `fields` are complete
     /// `"key": value` pairs; indentation follows the existing entries.
-    mutating func appendNurdlet(fields: [String]) -> Bool {
+    mutating func appendGklet(fields: [String]) -> Bool {
         let root = skipTrivia(0)
         guard let top = members(ofObjectAt: root),
-              let list = top.members.first(where: { $0.key == "nurdlets" }),
+              let list = top.members.first(where: { $0.key == "gklets" }),
               let elements = elements(ofArrayAt: list.valueStart) else { return false }
 
         let elementIndent = elements.first.map { indentation(before: $0) } ?? "    "
@@ -78,10 +78,10 @@ struct ConfigPatcher {
 
     // MARK: Structure
 
-    private func nurdletObjectStart(index: Int) -> Int? {
+    private func gkletObjectStart(index: Int) -> Int? {
         let root = skipTrivia(0)
         guard let top = members(ofObjectAt: root),
-              let list = top.members.first(where: { $0.key == "nurdlets" }),
+              let list = top.members.first(where: { $0.key == "gklets" }),
               let elements = elements(ofArrayAt: list.valueStart),
               index >= 0, index < elements.count,
               bytes[elements[index]] == UInt8(ascii: "{") else { return nil }

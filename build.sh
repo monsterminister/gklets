@@ -1,23 +1,23 @@
 #!/bin/zsh
-# Builds Nurdlets.app, signs it ad hoc and installs it to ~/Applications.
+# Builds Gklets.app, signs it ad hoc and installs it to ~/Applications.
 # The bundle is assembled outside ~/Documents because iCloud adds extended
 # attributes there that codesign rejects.
 set -e
 cd "${0:A:h}"
-WORK=$(mktemp -d /tmp/nurdlets-build.XXXX)
-APP="$WORK/Nurdlets.app"
+WORK=$(mktemp -d /tmp/gklets-build.XXXX)
+APP="$WORK/Gklets.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 -target arm64-apple-macos14 \
   -framework AppKit \
-  Sources/*.swift -o "$APP/Contents/MacOS/Nurdlets"
+  Sources/*.swift -o "$APP/Contents/MacOS/Gklets"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Nurdlets</string>
-  <key>CFBundleDisplayName</key><string>Nurdlets</string>
-  <key>CFBundleIdentifier</key><string>at.local.nurdlets</string>
-  <key>CFBundleExecutable</key><string>Nurdlets</string>
+  <key>CFBundleName</key><string>Gklets</string>
+  <key>CFBundleDisplayName</key><string>Gklets</string>
+  <key>CFBundleIdentifier</key><string>at.local.gklets</string>
+  <key>CFBundleExecutable</key><string>Gklets</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -34,7 +34,7 @@ cp Defaults/config.json "$APP/Contents/Resources/config.json"   # commented exam
 # Sign with the local certificate if it exists (stable identity across builds, so
 # firewalls like Little Snitch keep recognizing the app); otherwise sign ad hoc.
 # Create the certificate once with: ./Tools/make_signing_cert.sh
-CERT_NAME="Nurdlets Local Code Signing"
+CERT_NAME="Gklets Local Code Signing"
 CERT_HASH=$(security find-certificate -c "$CERT_NAME" -Z 2>/dev/null | awk '/SHA-1/{print $3; exit}')
 if [[ -n $CERT_HASH ]]; then
   codesign --force --sign "$CERT_HASH" "$APP"
@@ -46,20 +46,20 @@ fi
 # If launch at login (LaunchAgent) is active, the job is unloaded while copying –
 # otherwise launchd restarts the half-copied app and it fails the signature check.
 DOMAIN="gui/$(id -u)"
-PLIST=~/Library/LaunchAgents/at.local.nurdlets.plist
+PLIST=~/Library/LaunchAgents/at.local.gklets.plist
 if [[ -f $PLIST ]]; then
-  launchctl bootout "$DOMAIN/at.local.nurdlets" 2>/dev/null || true
+  launchctl bootout "$DOMAIN/at.local.gklets" 2>/dev/null || true
 fi
-pkill -x Nurdlets || true
+pkill -x Gklets || true
 sleep 0.5
 mkdir -p ~/Applications
-rm -rf ~/Applications/Nurdlets.app
-ditto "$APP" ~/Applications/Nurdlets.app
+rm -rf ~/Applications/Gklets.app
+ditto "$APP" ~/Applications/Gklets.app
 rm -rf "$WORK"
-codesign -v ~/Applications/Nurdlets.app
+codesign -v ~/Applications/Gklets.app
 if [[ -f $PLIST ]]; then
   launchctl bootstrap "$DOMAIN" "$PLIST"   # RunAtLoad starts the app, launchd keeps it alive
 else
-  open ~/Applications/Nurdlets.app
+  open ~/Applications/Gklets.app
 fi
-echo "✅ ~/Applications/Nurdlets.app installed and started"
+echo "✅ ~/Applications/Gklets.app installed and started"

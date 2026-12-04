@@ -1,4 +1,4 @@
-// Draws the Nurdlets app icon (1024×1024 PNG).
+// Draws the Gklets app icon (1024×1024 PNG).
 // Usage: swift Tools/make_icon.swift <output.png>
 import AppKit
 
@@ -51,7 +51,7 @@ for _ in 0..<40 {
     NSBezierPath(ovalIn: NSRect(x: x, y: y, width: r, height: r)).fill()
 }
 
-// --- glass widget (like a Nurdlet on the desktop)
+// --- glass widget (like a Gklet on the desktop)
 let card = NSRect(x: 190, y: 250, width: 644, height: 470)
 let cardPath = NSBezierPath(roundedRect: card, xRadius: 56, yRadius: 56)
 ctx.saveGState()

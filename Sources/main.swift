@@ -1,4 +1,4 @@
-// Nurdlets – a lightweight GeekTool successor for macOS
+// Gklets – a lightweight GeekTool successor for macOS
 // Shell and image widgets on the desktop, configured via JSON.
 // Build: ./build.sh
 
@@ -7,7 +7,7 @@ import Carbon.HIToolbox
 
 // MARK: - Konfiguration
 
-struct NurdletConfig: Codable {
+struct GkletConfig: Codable {
     var name: String?
     var type: String?          // "shell" (default) | "image"
     var enabled: Bool?
@@ -36,32 +36,32 @@ struct NurdletConfig: Codable {
 struct AppConfig: Codable {
     var shell: String?
     var path: String?
-    var nurdlets: [NurdletConfig]
-    var peekHotkey: String?    // global shortcut to show all Nurdlets, e.g. "ctrl+opt+cmd+n" ("" = off)
+    var gklets: [GkletConfig]
+    var peekHotkey: String?    // global shortcut to show all Gklets, e.g. "ctrl+opt+cmd+n" ("" = off)
     var peekSeconds: Double?   // how long they stay in front, default 2
     var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
     var peekColor: String?     // tint of that background, "#RRGGBB" or "#RRGGBBAA", default "#00000033"
 }
 
 enum Paths {
-    /// NURDLETS_CONFIG_DIR overrides the folder (for testing a fresh install).
-    static let override = ProcessInfo.processInfo.environment["NURDLETS_CONFIG_DIR"]
+    /// GKLETS_CONFIG_DIR overrides the folder (for testing a fresh install).
+    static let override = ProcessInfo.processInfo.environment["GKLETS_CONFIG_DIR"]
     static let dir = override.map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/nurdlets", isDirectory: true)
+        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/gklets", isDirectory: true)
     static let config = dir.appendingPathComponent("config.json")
     static let scripts = dir.appendingPathComponent("scripts", isDirectory: true)
     static let launchAgent = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/LaunchAgents/at.local.nurdlets.plist")
+        .appendingPathComponent("Library/LaunchAgents/at.local.gklets.plist")
 }
 
 /// Minimal config used only if the bundled Defaults/config.json is missing.
-let fallbackConfigJSON = #"{ "nurdlets": [] }"#
+let fallbackConfigJSON = #"{ "gklets": [] }"#
 
 // MARK: - Verankerung
 
 /// Nine anchor points on the screen. x/y in the config are distances from the matching edge
 /// (for "middle"/"center": the offset from the screen center), measured within the visible area
-/// excluding menu bar and Dock. This keeps a Nurdlet in its corner on every screen size.
+/// excluding menu bar and Dock. This keeps a Gklet in its corner on every screen size.
 enum Anchor: String, CaseIterable {
     case topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
 
@@ -93,7 +93,7 @@ enum Anchor: String, CaseIterable {
         return (Double(x.rounded()), Double(y.rounded()))
     }
 
-    /// Anchor of the screen third that contains the center of the Nurdlet.
+    /// Anchor of the screen third that contains the center of the Gklet.
     static func nearest(to f: NSRect, in vf: NSRect) -> Anchor {
         let rx = (f.midX - vf.minX) / vf.width
         let ry = (vf.maxY - f.midY) / vf.height
@@ -124,7 +124,7 @@ func parseColor(_ hex: String?, fallback: NSColor) -> NSColor {
     return NSColor(srgbRed: r, green: g, blue: b, alpha: a)
 }
 
-func makeFont(_ c: NurdletConfig) -> NSFont {
+func makeFont(_ c: GkletConfig) -> NSFont {
     let size = CGFloat(c.fontSize ?? 13)
     let weight: NSFont.Weight = {
         switch (c.fontWeight ?? "regular").lowercased() {
@@ -383,19 +383,19 @@ final class EditOverlay: NSView {
     }
 }
 
-final class NurdletWindow: NSWindow {
+final class GkletWindow: NSWindow {
     var editing = false
     override var canBecomeKey: Bool { editing }
     override var canBecomeMain: Bool { false }
 }
 
-// MARK: - Nurdlet
+// MARK: - Gklet
 
 @MainActor
-final class Nurdlet {
-    var config: NurdletConfig
+final class Gklet {
+    var config: GkletConfig
     let index: Int
-    let window: NurdletWindow
+    let window: GkletWindow
     private let container = NSView()
     private let label = NSTextField(labelWithString: "…")
     private let imageView = NSImageView()
@@ -407,15 +407,15 @@ final class Nurdlet {
 
     static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
-    init(config: NurdletConfig, index: Int, controller: AppController) {
+    init(config: GkletConfig, index: Int, controller: AppController) {
         self.config = config
         self.index = index
         self.controller = controller
-        window = NurdletWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window = GkletWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.level = Nurdlet.desktopLevel
+        window.level = Gklet.desktopLevel
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         window.ignoresMouseEvents = true
         window.isReleasedWhenClosed = false
@@ -442,7 +442,7 @@ final class Nurdlet {
     }
 
     var isImage: Bool { (config.type ?? "shell").lowercased() == "image" }
-    var displayName: String { config.name ?? "Nurdlet \(index + 1)" }
+    var displayName: String { config.name ?? "Gklet \(index + 1)" }
     static let margin: Double = 24
 
     func applyConfig() {
@@ -571,7 +571,7 @@ final class Nurdlet {
 
     func setSelected(_ on: Bool) { overlay.selected = on }
 
-    /// Brings the Nurdlet in front of all windows: fade in and grow gently from 94 % to 100 %.
+    /// Brings the Gklet in front of all windows: fade in and grow gently from 94 % to 100 %.
     func beginPeek(delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.controller?.peekActive == true else { return }
@@ -601,7 +601,7 @@ final class Nurdlet {
         }
     }
 
-    /// Fades the Nurdlet out and puts it back on the desktop.
+    /// Fades the Gklet out and puts it back on the desktop.
     func endPeek() {
         let w = window
         NSAnimationContext.runAnimationGroup({ ctx in
@@ -612,7 +612,7 @@ final class Nurdlet {
             MainActor.assumeIsolated {
                 guard let self, self.controller?.peekActive != true else { return }
                 w.hasShadow = false
-                w.level = w.editing ? .floating : Nurdlet.desktopLevel
+                w.level = w.editing ? .floating : Gklet.desktopLevel
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.25
                     w.animator().alphaValue = 1
@@ -631,8 +631,8 @@ final class Nurdlet {
     /// Sets one of the nine anchors with the default margin from the edge.
     func setAnchor(_ a: Anchor) {
         config.anchor = a.rawValue
-        config.x = a.col == 1 ? 0 : Nurdlet.margin
-        config.y = a.row == 1 ? 0 : Nurdlet.margin
+        config.x = a.col == 1 ? 0 : Gklet.margin
+        config.y = a.row == 1 ? 0 : Gklet.margin
         layout()
     }
 
@@ -646,7 +646,7 @@ final class Nurdlet {
         overlay.editing = on
         window.ignoresMouseEvents = !on && !hasClickAction
         overlay.clickable = hasClickAction
-        window.level = on ? .floating : Nurdlet.desktopLevel
+        window.level = on ? .floating : Gklet.desktopLevel
         window.orderFrontRegardless()
     }
 
@@ -667,7 +667,7 @@ final class Nurdlet {
         config.y = off.y
         config.width = Double(f.width.rounded())
         config.height = Double(f.height.rounded())
-        controller?.nurdletChanged(self)
+        controller?.gkletChanged(self)
     }
 }
 
@@ -690,7 +690,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                    styleMask: [.titled, .closable, .utilityWindow, .hudWindow, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "Nurdlet-Position"
+        title = "Gklet-Position"
         isFloatingPanel = true
         level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         hidesOnDeactivate = false
@@ -724,7 +724,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
             anchorButtons.append(b)
         }
 
-        v.addSubview(caption("Text im Nurdlet", y: 190, x: left, w: gridW))
+        v.addSubview(caption("Text im Gklet", y: 190, x: left, w: gridW))
         alignControl.segmentCount = 3
         alignControl.trackingMode = .selectOne
         for (i, (sym, tip)) in [("text.alignleft", "Linksbündig"), ("text.aligncenter", "Zentriert"),
@@ -739,7 +739,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         v.addSubview(alignControl)
 
         let hint = NSTextField(wrappingLabelWithString:
-            "Nurdlet anklicken, dann Position wählen. Feinjustieren durch Ziehen.")
+            "Gklet anklicken, dann Position wählen. Feinjustieren durch Ziehen.")
         hint.font = .systemFont(ofSize: 10.5)
         hint.textColor = .secondaryLabelColor
         // compute the height from the text so nothing gets cut off
@@ -754,8 +754,8 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         v.addSubview(done)
         let contentH = done.frame.maxY + 12
 
-        setFrameAutosaveName("NurdletPositionPanel")
-        if !setFrameUsingName("NurdletPositionPanel") { center() }
+        setFrameAutosaveName("GkletPositionPanel")
+        if !setFrameUsingName("GkletPositionPanel") { center() }
         // keep the saved position, but always reset the size (top edge stays put)
         let top = frame.maxY
         setContentSize(NSSize(width: W, height: contentH))
@@ -772,9 +772,9 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         return t
     }
 
-    /// Shows the settings of the selected Nurdlet (or disables everything).
-    func show(for g: Nurdlet?) {
-        nameLabel.stringValue = g?.displayName ?? "Kein Nurdlet ausgewählt"
+    /// Shows the settings of the selected Gklet (or disables everything).
+    func show(for g: Gklet?) {
+        nameLabel.stringValue = g?.displayName ?? "Kein Gklet ausgewählt"
         nameLabel.textColor = g == nil ? .secondaryLabelColor : .labelColor
         let current = g.flatMap { Anchor(rawValue: $0.config.anchor ?? "") }
         for (i, b) in anchorButtons.enumerated() {
@@ -798,7 +798,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { onDone?() }
 }
 
-// MARK: - Peek (show all Nurdlets in front for a moment)
+// MARK: - Peek (show all Gklets in front for a moment)
 
 /// A parsed global shortcut such as "ctrl+opt+cmd+n".
 struct HotKeySpec {
@@ -880,7 +880,7 @@ final class HotKey {
     }
 }
 
-/// Frosted, slightly darkened layer behind the Nurdlets while peeking. A click ends the peek.
+/// Frosted, slightly darkened layer behind the Gklets while peeking. A click ends the peek.
 final class PeekVeilView: NSVisualEffectView {
     var onClick: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -915,12 +915,12 @@ final class PeekVeil: NSWindow {
     }
 }
 
-// MARK: - "Neues Nurdlet" dialog
+// MARK: - "Neues Gklet" dialog
 
-/// Resizable window for creating a Nurdlet: name, multi-line command (grows with the
+/// Resizable window for creating a Gklet: name, multi-line command (grows with the
 /// window), interval and a "try it" preview. Runs modally; `run()` returns true on "Anlegen".
 @MainActor
-final class NewNurdletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
+final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
     private let nameField = NSTextField()
     private let intervalField = NSTextField()
     private let commandView: NSTextView
@@ -939,7 +939,7 @@ final class NewNurdletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NST
         super.init(contentRect: NSRect(x: 0, y: 0, width: 500, height: 450),
                    styleMask: [.titled, .closable, .resizable],
                    backing: .buffered, defer: false)
-        title = "Neues Nurdlet"
+        title = "Neues Gklet"
         delegate = self
         isReleasedWhenClosed = false
         contentMinSize = NSSize(width: 460, height: 420)
@@ -950,7 +950,7 @@ final class NewNurdletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NST
 
     var name: String {
         let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return n.isEmpty ? "Neues Nurdlet" : n
+        return n.isEmpty ? "Neues Gklet" : n
     }
     var command: String { commandView.string.trimmingCharacters(in: .whitespacesAndNewlines) }
     var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
@@ -1149,7 +1149,7 @@ func menuBarIcon(filled: Bool) -> NSImage {
         return true
     }
     img.isTemplate = true
-    img.accessibilityDescription = "Nurdlets"
+    img.accessibilityDescription = "Gklets"
     return img
 }
 
@@ -1158,10 +1158,10 @@ func menuBarIcon(filled: Bool) -> NSImage {
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
-    var appConfig = AppConfig(shell: nil, path: nil, nurdlets: [])
-    var nurdlets: [Nurdlet] = []
+    var appConfig = AppConfig(shell: nil, path: nil, gklets: [])
+    var gklets: [Gklet] = []
     var editing = false
-    var selected: Nurdlet?
+    var selected: Gklet?
     lazy var panel: PositionPanel = {
         let p = PositionPanel()
         p.onAnchor = { [weak self] a in self?.chooseAnchor(a) }
@@ -1208,25 +1208,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.nurdlets.forEach { $0.refresh() } }
+            MainActor.assumeIsolated { self?.gklets.forEach { $0.refresh() } }
         }
         // remote control (e.g. from Shortcuts/Terminal): toggle edit mode or reload
         let dnc = DistributedNotificationCenter.default()
-        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.toggleEdit"), object: nil, queue: .main) { [weak self] _ in
+        dnc.addObserver(forName: Notification.Name("at.local.gklets.toggleEdit"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.toggleEditing() }
         }
-        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.reload"), object: nil, queue: .main) { [weak self] _ in
+        dnc.addObserver(forName: Notification.Name("at.local.gklets.reload"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
-        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.peek"), object: nil, queue: .main) { [weak self] _ in
+        dnc.addObserver(forName: Notification.Name("at.local.gklets.peek"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.peekNow() }
         }
-        dnc.addObserver(forName: Notification.Name("at.local.nurdlets.new"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.newNurdlet() }
+        dnc.addObserver(forName: Notification.Name("at.local.gklets.new"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.newGklet() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.nurdlets.forEach { $0.layout() } }
+            MainActor.assumeIsolated { self?.gklets.forEach { $0.layout() } }
         }
     }
 
@@ -1234,7 +1234,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Existing files are never overwritten.
     func ensureConfigExists() {
         let fm = FileManager.default
-        migrateFromGeeklets()
+        migrateFromPredecessors()
         try? fm.createDirectory(at: Paths.scripts, withIntermediateDirectories: true)
         if let bundled = Bundle.main.resourceURL?.appendingPathComponent("scripts"),
            let files = try? fm.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil) {
@@ -1254,23 +1254,45 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// One-time migration from the predecessor "Geeklets" (~/.config/geeklets).
-    /// The old folder is kept as a backup.
-    func migrateFromGeeklets() {
+    /// One-time migration from the predecessors "Nurdlets" (~/.config/nurdlets) and
+    /// "Geeklets" (~/.config/geeklets), newest first. The old folder is kept as a backup.
+    func migrateFromPredecessors() {
         let fm = FileManager.default
-        let old = fm.homeDirectoryForCurrentUser.appendingPathComponent(".config/geeklets", isDirectory: true)
-        guard Paths.override == nil, !fm.fileExists(atPath: Paths.dir.path),
-              fm.fileExists(atPath: old.appendingPathComponent("config.json").path) else { return }
-        do {
-            try fm.createDirectory(at: Paths.dir.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fm.copyItem(at: old, to: Paths.dir)
-            let cfg = Paths.config
-            var text = try String(contentsOf: cfg, encoding: .utf8)
-            text = text.replacingOccurrences(of: "\"geeklets\"", with: "\"nurdlets\"")
-                       .replacingOccurrences(of: "/.config/geeklets/", with: "/.config/nurdlets/")
-            try text.write(to: cfg, atomically: true, encoding: .utf8)
-        } catch {
-            alert("Übernahme aus Geeklets", "Die alte Konfiguration konnte nicht übernommen werden: \(error.localizedDescription)")
+        guard Paths.override == nil, !fm.fileExists(atPath: Paths.dir.path) else { return }
+        for old in ["nurdlets", "geeklets"] {
+            let dir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".config/\(old)", isDirectory: true)
+            guard fm.fileExists(atPath: dir.appendingPathComponent("config.json").path) else { continue }
+            do {
+                try fm.createDirectory(at: Paths.dir.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.copyItem(at: dir, to: Paths.dir)
+                var text = try String(contentsOf: Paths.config, encoding: .utf8)
+                text = text.replacingOccurrences(of: "\"\(old)\"", with: "\"gklets\"")
+                           .replacingOccurrences(of: "/.config/\(old)/", with: "/.config/gklets/")
+                // rename the app in comments only (names the user gave their widgets stay untouched)
+                let oldName = old.prefix(1).uppercased() + old.dropFirst()          // e.g. "Nurdlets"
+                let oldSingular = String(oldName.dropLast())                       // e.g. "Nurdlet"
+                func renamed(_ c: Substring) -> String {
+                    c.replacingOccurrences(of: oldName, with: "Gklets").replacingOccurrences(of: oldSingular, with: "Gklet")
+                }
+                text = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+                    if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { return renamed(line) }
+                    if let r = line.range(of: "   // ") { return String(line[..<r.upperBound]) + renamed(line[r.upperBound...]) }
+                    return String(line)
+                }.joined(separator: "\n")
+                try text.write(to: Paths.config, atomically: true, encoding: .utf8)
+                // update the names in the copied scripts' comments, too
+                let scripts = (try? fm.contentsOfDirectory(at: Paths.scripts, includingPropertiesForKeys: nil)) ?? []
+                for f in scripts where f.pathExtension == "sh" {
+                    if let t = try? String(contentsOf: f, encoding: .utf8) {
+                        try? t.replacingOccurrences(of: old.prefix(1).uppercased() + old.dropFirst(), with: "Gklets")
+                            .write(to: f, atomically: true, encoding: .utf8)
+                    }
+                }
+            } catch {
+                alert("Übernahme der alten Konfiguration",
+                      "~/.config/\(old) konnte nicht übernommen werden: \(error.localizedDescription)")
+            }
+            return
         }
     }
 
@@ -1291,7 +1313,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             decoder.allowsJSON5 = true   // comments and trailing commas are allowed in config.json
             appConfig = try decoder.decode(AppConfig.self, from: data)
             lastError = nil
-            for i in migrateLegacyPositions() { saveNurdlet(i, keys: ["anchor", "x", "y"]) }
+            for i in migrateLegacyPositions() { saveGklet(i, keys: ["anchor", "x", "y"]) }
         } catch {
             let msg = describe(error)
             if showErrors || msg != lastError {
@@ -1302,13 +1324,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         endPeek()
         updateHotKey()
-        nurdlets.forEach { $0.stop() }
+        gklets.forEach { $0.stop() }
         selected = nil
-        nurdlets = appConfig.nurdlets.enumerated()
+        gklets = appConfig.gklets.enumerated()
             .filter { $0.element.enabled ?? true }
-            .map { Nurdlet(config: $0.element, index: $0.offset, controller: self) }
+            .map { Gklet(config: $0.element, index: $0.offset, controller: self) }
         if editing {
-            nurdlets.forEach { $0.setEditing(true) }
+            gklets.forEach { $0.setEditing(true) }
             panel.show(for: nil)
         }
     }
@@ -1335,8 +1357,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return [] }
         var changed: [Int] = []
-        for i in appConfig.nurdlets.indices where appConfig.nurdlets[i].anchor == nil {
-            var g = appConfig.nurdlets[i]
+        for i in appConfig.gklets.indices where appConfig.gklets[i].anchor == nil {
+            var g = appConfig.gklets[i]
             let scr = screens.indices.contains(g.screen ?? 0) ? screens[g.screen ?? 0] : screens[0]
             let sf = scr.frame, vf = scr.visibleFrame
             let f = NSRect(x: sf.minX + g.x, y: sf.maxY - g.y - g.height, width: g.width, height: g.height)
@@ -1345,13 +1367,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             g.anchor = a.rawValue
             g.x = off.x
             g.y = off.y
-            appConfig.nurdlets[i] = g
+            appConfig.gklets[i] = g
             changed.append(i)
         }
         return changed
     }
 
-    func select(_ g: Nurdlet) {
+    func select(_ g: Gklet) {
         guard editing else { return }
         selected?.setSelected(false)
         selected = g
@@ -1362,19 +1384,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func chooseAnchor(_ a: Anchor) {
         guard let g = selected else { return }
         g.setAnchor(a)
-        nurdletChanged(g)
+        gkletChanged(g)
     }
 
     func chooseAlign(_ align: String) {
         guard let g = selected else { return }
         g.setAlign(align)
-        nurdletChanged(g)
+        gkletChanged(g)
     }
 
-    /// Writes position, size, anchor and alignment of a Nurdlet back to the config.
-    func nurdletChanged(_ g: Nurdlet) {
-        guard g.index < appConfig.nurdlets.count else { return }
-        var c = appConfig.nurdlets[g.index]
+    /// Writes position, size, anchor and alignment of a Gklet back to the config.
+    func gkletChanged(_ g: Gklet) {
+        guard g.index < appConfig.gklets.count else { return }
+        var c = appConfig.gklets[g.index]
         c.x = g.config.x
         c.y = g.config.y
         c.width = g.config.width
@@ -1382,17 +1404,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         c.anchor = g.config.anchor
         c.screen = g.config.screen
         c.align = g.config.align
-        appConfig.nurdlets[g.index] = c
-        saveNurdlet(g.index, keys: ["anchor", "x", "y", "width", "height", "screen", "align"])
+        appConfig.gklets[g.index] = c
+        saveGklet(g.index, keys: ["anchor", "x", "y", "width", "height", "screen", "align"])
         if g === selected { panel.show(for: g) }
     }
 
-    /// Writes the given fields of one Nurdlet back to config.json by patching the text,
+    /// Writes the given fields of one Gklet back to config.json by patching the text,
     /// so comments and formatting survive. Falls back to rewriting the whole file.
-    func saveNurdlet(_ i: Int, keys: [String]) {
-        guard i < appConfig.nurdlets.count,
+    func saveGklet(_ i: Int, keys: [String]) {
+        guard i < appConfig.gklets.count,
               let text = try? String(contentsOf: Paths.config, encoding: .utf8) else { return saveConfig() }
-        let c = appConfig.nurdlets[i]
+        let c = appConfig.gklets[i]
         var patcher = ConfigPatcher(text)
         for key in keys {
             var json: String?
@@ -1409,7 +1431,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             default: break
             }
             guard let json else { continue }
-            if !patcher.setNurdletValue(index: i, key: key, json: json, insertIfMissing: insert) { return saveConfig() }
+            if !patcher.setGkletValue(index: i, key: key, json: json, insertIfMissing: insert) { return saveConfig() }
         }
         // sanity check: the patched file must still decode
         let decoder = JSONDecoder()
@@ -1439,10 +1461,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusItemClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        statusItem.button?.toolTip = "Klick: alle Nurdlets zeigen · Rechtsklick: Menü"
+        statusItem.button?.toolTip = "Klick: alle Gklets zeigen · Rechtsklick: Menü"
     }
 
-    /// Left click shows all Nurdlets; right click, ⌃-click or ⌥-click (and any click in edit mode) opens the menu.
+    /// Left click shows all Gklets; right click, ⌃-click or ⌥-click (and any click in edit mode) opens the menu.
     @objc func statusItemClicked() {
         let e = NSApp.currentEvent
         let wantsMenu = editing || e?.type == .rightMouseUp
@@ -1460,23 +1482,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let peek = item("Alle Nurdlets zeigen", #selector(peekNow), hotKeySpec?.menuKey ?? "")
+        let peek = item("Alle Gklets zeigen", #selector(peekNow), hotKeySpec?.menuKey ?? "")
         if let spec = hotKeySpec { peek.keyEquivalentModifierMask = spec.menuModifiers }
         menu.addItem(peek)
         menu.addItem(.separator())
         let edit = item(editing ? "Bearbeiten beenden" : "Bearbeitungsmodus (verschieben/Größe)", #selector(toggleEditing), "e")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
-        menu.addItem(item("Neues Nurdlet …", #selector(newNurdlet), "n"))
+        menu.addItem(item("Neues Gklet …", #selector(newGklet), "n"))
         menu.addItem(item("Alle aktualisieren", #selector(refreshAll), "r"))
         menu.addItem(item("Konfiguration neu laden", #selector(reload), "l"))
         menu.addItem(.separator())
 
-        let header = NSMenuItem(title: "Nurdlets", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: "Gklets", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
-        for (i, g) in appConfig.nurdlets.enumerated() {
-            let mi = item(g.name ?? "Nurdlet \(i + 1)", #selector(toggleNurdlet(_:)), "")
+        for (i, g) in appConfig.gklets.enumerated() {
+            let mi = item(g.name ?? "Gklet \(i + 1)", #selector(toggleGklet(_:)), "")
             mi.tag = i
             mi.state = (g.enabled ?? true) ? .on : .off
             mi.indentationLevel = 1
@@ -1489,7 +1511,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.state = FileManager.default.fileExists(atPath: Paths.launchAgent.path) ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
-        menu.addItem(item("Nurdlets beenden", #selector(quit), "q"))
+        menu.addItem(item("Gklets beenden", #selector(quit), "q"))
     }
 
     func item(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {
@@ -1501,7 +1523,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func toggleEditing() {
         endPeek()
         editing.toggle()
-        nurdlets.forEach { $0.setEditing(editing) }
+        gklets.forEach { $0.setEditing(editing) }
         if editing {
             NSApp.activate(ignoringOtherApps: true)
             panel.show(for: nil)
@@ -1513,14 +1535,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc func refreshAll() { nurdlets.forEach { $0.refresh() } }
+    @objc func refreshAll() { gklets.forEach { $0.refresh() } }
     @objc func reload() { loadConfig(showErrors: true) }
 
-    @objc func toggleNurdlet(_ sender: NSMenuItem) {
+    @objc func toggleGklet(_ sender: NSMenuItem) {
         let i = sender.tag
-        guard i < appConfig.nurdlets.count else { return }
-        appConfig.nurdlets[i].enabled = !(appConfig.nurdlets[i].enabled ?? true)
-        saveNurdlet(i, keys: ["enabled"])
+        guard i < appConfig.gklets.count else { return }
+        appConfig.gklets[i].enabled = !(appConfig.gklets[i].enabled ?? true)
+        saveGklet(i, keys: ["enabled"])
         loadConfig(showErrors: true)
     }
 
@@ -1542,7 +1564,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Launch at login via LaunchAgent: starts at login and restarts automatically after a crash.
     @objc func toggleLogin() {
         let fm = FileManager.default
-        let label = "at.local.nurdlets"
+        let label = "at.local.gklets"
         let uid = getuid()
         if fm.fileExists(atPath: Paths.launchAgent.path) {
             try? fm.removeItem(at: Paths.launchAgent)
@@ -1567,22 +1589,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: New Nurdlet
+    // MARK: New Gklet
 
-    @objc func newNurdlet() {
+    @objc func newGklet() {
         endPeek()
         NSApp.activate(ignoringOtherApps: true)
-        let panel = NewNurdletPanel(shell: shell, path: searchPath)
+        let panel = NewGkletPanel(shell: shell, path: searchPath)
         guard panel.run() else { return }
         let name = panel.name, command = panel.command, interval = panel.interval
-        // run once to size the new Nurdlet to its output
+        // run once to size the new Gklet to its output
         runShell(command, shell: shell, path: searchPath, timeout: 10) { [weak self] out in
-            self?.addNurdlet(name: name, command: command, interval: interval, sample: out)
+            self?.addGklet(name: name, command: command, interval: interval, sample: out)
         }
     }
 
-    /// Appends the new Nurdlet to config.json (comments preserved), reloads and opens edit mode with it selected.
-    func addNurdlet(name: String, command: String, interval: Double, sample: String) {
+    /// Appends the new Gklet to config.json (comments preserved), reloads and opens edit mode with it selected.
+    func addGklet(name: String, command: String, interval: Double, sample: String) {
         let plain = sgrRegex.stringByReplacingMatches(in: sample, range: NSRange(sample.startIndex..., in: sample), withTemplate: "")
         let lines = plain.split(separator: "\n", omittingEmptySubsequences: false)
         let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
@@ -1592,7 +1614,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let width = min(max(Double(CGFloat(cols) * charW) + 24, 200), 900).rounded()
         let height = min(max(Double(CGFloat(max(lines.count, 1)) * lineH) + 24, 44), 700).rounded()
 
-        let c = NurdletConfig(name: name, command: command, interval: interval,
+        let c = GkletConfig(name: name, command: command, interval: interval,
                               x: 0, y: 0, width: width, height: height, anchor: Anchor.center.rawValue,
                               fontSize: 13, color: "#FFFFFFCC", background: "#00000055",
                               cornerRadius: 10, padding: 10)
@@ -1611,14 +1633,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "\"cornerRadius\": 10",
             "\"padding\": 10",
         ]
-        appConfig.nurdlets.append(c)
-        let newIndex = appConfig.nurdlets.count - 1
+        appConfig.gklets.append(c)
+        let newIndex = appConfig.gklets.count - 1
         if let text = try? String(contentsOf: Paths.config, encoding: .utf8) {
             var patcher = ConfigPatcher(text)
             let decoder = JSONDecoder()
             decoder.allowsJSON5 = true
-            if patcher.appendNurdlet(fields: fields),
-               (try? decoder.decode(AppConfig.self, from: Data(patcher.text.utf8)))?.nurdlets.count == appConfig.nurdlets.count {
+            if patcher.appendGklet(fields: fields),
+               (try? decoder.decode(AppConfig.self, from: Data(patcher.text.utf8)))?.gklets.count == appConfig.gklets.count {
                 try? patcher.text.write(to: Paths.config, atomically: true, encoding: .utf8)
             } else {
                 saveConfig()
@@ -1628,19 +1650,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         loadConfig(showErrors: true)
         if !editing { toggleEditing() }
-        if let n = nurdlets.first(where: { $0.index == newIndex }) { select(n) }
+        if let n = gklets.first(where: { $0.index == newIndex }) { select(n) }
     }
 
     // MARK: Peek
 
-    /// Menu bar click / menu item / remote control: show all Nurdlets, or hide them if already shown.
+    /// Menu bar click / menu item / remote control: show all Gklets, or hide them if already shown.
     @objc func peekNow() {
         if peekActive { endPeek() } else { startPeek(hold: false) }
     }
 
     /// hold = true: stay in front until endPeek() (shortcut held down).
     func startPeek(hold: Bool) {
-        guard !editing, !nurdlets.isEmpty else { return }
+        guard !editing, !gklets.isEmpty else { return }
         peekTimer?.invalidate()
         peekTimer = nil
         if !peekActive {
@@ -1656,7 +1678,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     v.animator().alphaValue = veilAlpha
                 }
             }
-            for (i, n) in nurdlets.enumerated() { n.beginPeek(delay: Double(i) * 0.035) }
+            for (i, n) in gklets.enumerated() { n.beginPeek(delay: Double(i) * 0.035) }
         }
         if !hold { schedulePeekEnd() }
     }
@@ -1682,7 +1704,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 v.animator().alphaValue = 0
             }, completionHandler: { v.orderOut(nil) })
         }
-        nurdlets.forEach { $0.endPeek() }
+        gklets.forEach { $0.endPeek() }
     }
 
     /// Tap: show for peekSeconds. Hold: show while held. Tap again while shown: hide.

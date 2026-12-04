@@ -2,7 +2,7 @@
 # Creates Resources/AppIcon.icns from Tools/make_icon.swift
 set -e
 cd "${0:A:h}/.."
-T=$(mktemp -d /tmp/nurdlets-icon.XXXX)
+T=$(mktemp -d /tmp/gklets-icon.XXXX)
 swift Tools/make_icon.swift "$T/icon_1024.png" >/dev/null
 SET="$T/AppIcon.iconset"; mkdir "$SET"
 for s in 16 32 128 256 512; do

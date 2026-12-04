@@ -1,42 +1,42 @@
-# Nurdlets
+# Gklets
 
 Shell output on your Mac desktop – a lightweight, native successor to GeekTool.
 
-Native Swift/AppKit app, no dependencies, no web views. Each *Nurdlet* is a small desktop widget that shows the output of a shell command (or an image) and refreshes it at an interval you choose.
+Native Swift/AppKit app, no dependencies, no web views. Each *Gklet* is a small desktop widget that shows the output of a shell command (or an image) and refreshes it at an interval you choose.
 
 ## Build & install
 ```bash
 ./build.sh
 ```
-→ `~/Applications/Nurdlets.app`, launched right away.
+→ `~/Applications/Gklets.app`, launched right away.
 
-**Code signing:** run `./Tools/make_signing_cert.sh` once to create a self-signed certificate ("Nurdlets Local Code Signing") in your login keychain. `build.sh` then signs with it, so the app keeps the same code identity across builds and firewalls such as Little Snitch don't ask again after every rebuild. Without the certificate, `build.sh` falls back to ad-hoc signing.
+**Code signing:** run `./Tools/make_signing_cert.sh` once to create a self-signed certificate ("Gklets Local Code Signing") in your login keychain. `build.sh` then signs with it, so the app keeps the same code identity across builds and firewalls such as Little Snitch don't ask again after every rebuild. Without the certificate, `build.sh` falls back to ad-hoc signing.
 
 To change the icon, edit `Tools/make_icon.swift`, then run `./Tools/make_icns.sh` and `./build.sh`.
 
 ## Usage
-### Show all Nurdlets (peek)
-Nurdlets live on the desktop, behind your windows. To glance at them:
+### Show all Gklets (peek)
+Gklets live on the desktop, behind your windows. To glance at them:
 - **click the menu bar icon**, or
 - press **⌃⌥⌘N** (configurable): tap it to show them for 2 seconds, hold it to keep them visible until you let go, tap again to hide them right away.
 
-They fade in front of a frosted, slightly darkened screen and go back to the desktop afterwards. Clicking the background ends the peek early; Nurdlets with an `onClick` action stay clickable while shown.
+They fade in front of a frosted, slightly darkened screen and go back to the desktop afterwards. Clicking the background ends the peek early; Gklets with an `onClick` action stay clickable while shown.
 
 ### Menu bar icon
 **Right-click** (or ⌃-click / ⌥-click) the icon to open the menu. In edit mode, a normal click opens the menu as well.
-- **Edit mode**: drag Nurdlets with the mouse, resize them at the bottom-right corner – positions are saved to `config.json` automatically.
-  The **Nurdlet-Position** panel appears alongside: click a Nurdlet (orange frame), then
-  - pick one of 9 positions (left/center/right × top/middle/bottom) – the Nurdlet stays in that corner on every screen size
-  - pick the text alignment inside the Nurdlet (left, center, right)
+- **Edit mode**: drag Gklets with the mouse, resize them at the bottom-right corner – positions are saved to `config.json` automatically.
+  The **Gklet-Position** panel appears alongside: click a Gklet (orange frame), then
+  - pick one of 9 positions (left/center/right × top/middle/bottom) – the Gklet stays in that corner on every screen size
+  - pick the text alignment inside the Gklet (left, center, right)
 
-  When you drag a Nurdlet, its anchor is set automatically to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, it shows up on the main screen.
-- **Neues Nurdlet …** – enter a name, a command and an interval, try the command right in the dialog, then place the new Nurdlet with the mouse (it opens in edit mode, sized to its output)
-- Enable/disable individual Nurdlets
+  When you drag a Gklet, its anchor is set automatically to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, it shows up on the main screen.
+- **Neues Gklet …** – enter a name, a command and an interval, try the command right in the dialog, then place the new Gklet with the mouse (it opens in edit mode, sized to its output)
+- Enable/disable individual Gklets
 - **Edit config.json …** – changes are picked up automatically within 2 seconds
-- **Launch at login** – installs a LaunchAgent (also restarts Nurdlets if it ever crashes)
+- **Launch at login** – installs a LaunchAgent (also restarts Gklets if it ever crashes)
 
-## Configuration: `~/.config/nurdlets/config.json`
-The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and trailing commas are allowed. A fresh config starts with a reference of all fields at the top. When Nurdlets saves changes itself (edit mode, toggling a Nurdlet in the menu), it patches only the affected values, so your comments and formatting stay intact. The example config ships as `Defaults/config.json`.
+## Configuration: `~/.config/gklets/config.json`
+The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and trailing commas are allowed. A fresh config starts with a reference of all fields at the top. When Gklets saves changes itself (edit mode, toggling a Gklet in the menu), it patches only the affected values, so your comments and formatting stay intact. The example config ships as `Defaults/config.json`.
 
 | Field | Meaning | Default |
 |---|---|---|
@@ -51,7 +51,7 @@ The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and traili
 | `x`, `y` | Distance from the anchor edge in points (for center: offset from the screen center), excluding menu bar and Dock | required |
 | `width`, `height` | Size in points | required |
 | `screen` | Display index (0 = main display) | 0 |
-| `onClick` | Shell command run on click, e.g. `open -b com.apple.iCal` (Calendar) or `open -a Terminal`. Without `onClick`, Nurdlets are click-through. | – |
+| `onClick` | Shell command run on click, e.g. `open -b com.apple.iCal` (Calendar) or `open -a Terminal`. Without `onClick`, Gklets are click-through. | – |
 | `font` | `mono`, `system` or a font name | `mono` |
 | `fontSize`, `fontWeight` | e.g. 14, `thin`/`light`/`bold` | 13, `regular` |
 | `color`, `background` | `#RRGGBB` or `#RRGGBBAA` | white / transparent |
@@ -63,13 +63,13 @@ Global settings:
 |---|---|---|
 | `shell` | Shell used to run commands | `/bin/zsh` |
 | `path` | PATH for all commands (includes Homebrew) | |
-| `peekHotkey` | Global shortcut to show all Nurdlets, e.g. `ctrl+opt+cmd+n`, `cmd+shift+space`, `ctrl+f12`. Modifiers: `ctrl`, `opt`, `cmd`, `shift`; keys: `a`–`z`, `0`–`9`, `space`, `f1`–`f12` (US key positions). Empty string = off. | `ctrl+opt+cmd+n` |
-| `peekSeconds` | How long the Nurdlets stay in front after a tap or click | 2 |
+| `peekHotkey` | Global shortcut to show all Gklets, e.g. `ctrl+opt+cmd+n`, `cmd+shift+space`, `ctrl+f12`. Modifiers: `ctrl`, `opt`, `cmd`, `shift`; keys: `a`–`z`, `0`–`9`, `space`, `f1`–`f12` (US key positions). Empty string = off. | `ctrl+opt+cmd+n` |
+| `peekSeconds` | How long the Gklets stay in front after a tap or click | 2 |
 | `peekVeil` | Strength of the frosted background while peeking: `0` = none, `1` = full blur | 0.5 |
 | `peekColor` | Tint of that background, `#RRGGBB` or `#RRGGBBAA` (AA = opacity), e.g. `#1E3A8A55` for a blue tint | `#00000033` |
 
 ## Bundled scripts
-On first launch, Nurdlets copies its example scripts to `~/.config/nurdlets/scripts/` (existing files are never overwritten):
+On first launch, Gklets copies its example scripts to `~/.config/gklets/scripts/` (existing files are never overwritten):
 
 - **`sysinfo.sh`** – machine, network, memory, disk, battery, load and uptime. Each section lists ready-made variants as comments; remove the leading `# ` to enable one.
 - **`calendar.sh`** – month calendar with settings at the top: week start (Monday/Sunday), highlight style for today, dimmed weekends, ISO week numbers, Austrian public holidays, language. Pass a date to show another month: `calendar.sh 2027-04-15`.
@@ -77,7 +77,7 @@ On first launch, Nurdlets copies its example scripts to `~/.config/nurdlets/scri
 The templates live in `Defaults/scripts/` and ship inside the app bundle.
 
 ## Colors in scripts (ANSI)
-Nurdlets understands the usual terminal escape codes, e.g.:
+Gklets understands the usual terminal escape codes, e.g.:
 ```bash
 printf '\e[1mbold\e[0m \e[2mdim\e[0m \e[7minverse\e[0m \e[31mred\e[0m \e[38;5;208morange\e[0m\n'
 ```
@@ -85,19 +85,19 @@ Supported: bold (1), dim (2), italic (3), underline (4), inverse (7), 16 colors 
 
 ## Remote control
 ```bash
-swift Tools/nurdlets-ctl.swift edit     # toggle edit mode
-swift Tools/nurdlets-ctl.swift reload   # reload configuration
-swift Tools/nurdlets-ctl.swift peek     # show all Nurdlets
-swift Tools/nurdlets-ctl.swift new      # open the "Neues Nurdlet" dialog
+swift Tools/gklets-ctl.swift edit     # toggle edit mode
+swift Tools/gklets-ctl.swift reload   # reload configuration
+swift Tools/gklets-ctl.swift peek     # show all Gklets
+swift Tools/gklets-ctl.swift new      # open the "Neues Gklet" dialog
 ```
-These post the distributed notifications `at.local.nurdlets.toggleEdit`, `at.local.nurdlets.reload`, `at.local.nurdlets.peek` and `at.local.nurdlets.new`, so you can also trigger them from Shortcuts or a keyboard shortcut.
+These post the distributed notifications `at.local.gklets.toggleEdit`, `at.local.gklets.reload`, `at.local.gklets.peek` and `at.local.gklets.new`, so you can also trigger them from Shortcuts or a keyboard shortcut.
 
 ## Why it is more stable than GeekTool
 - Commands run asynchronously in the background with a timeout – a hanging script never blocks the app
-- No overlapping runs: a Nurdlet only starts again once the previous run has finished
+- No overlapping runs: a Gklet only starts again once the previous run has finished
 - Automatic refresh after sleep and repositioning when displays change
 - Only one instance runs at a time
 
 ## Development
-- `NURDLETS_CONFIG_DIR=/some/empty/dir ~/Applications/Nurdlets.app/Contents/MacOS/Nurdlets` runs a separate instance against another config folder – handy for testing a fresh install.
+- `GKLETS_CONFIG_DIR=/some/empty/dir ~/Applications/Gklets.app/Contents/MacOS/Gklets` runs a separate instance against another config folder – handy for testing a fresh install.
 - Documentation, code comments and script comments are maintained in English.

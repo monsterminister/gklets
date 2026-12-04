@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  System info for Nurdlets – works on any Mac (Apple Silicon & Intel,
+#  System info for Gklets – works on any Mac (Apple Silicon & Intel,
 #  MacBook/iMac/Mac mini/Studio, with or without Wi-Fi/battery).
 #
 #  Customize: lines starting with "# " below a "Variants" heading are
