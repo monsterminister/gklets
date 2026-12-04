@@ -1,0 +1,61 @@
+/* German UI texts for Gklets.
+   Key = English text as written in the code (Sources/main.swift, L("…")); value = translation.
+   To add a language, copy this folder to <code>.lproj, translate the values and add the
+   language code to CFBundleLocalizations in build.sh. */
+
+"Top left" = "Links oben";
+"Top center" = "Mitte oben";
+"Top right" = "Rechts oben";
+"Middle left" = "Links mittig";
+"Center" = "Mitte";
+"Middle right" = "Rechts mittig";
+"Bottom left" = "Links unten";
+"Bottom center" = "Mitte unten";
+"Bottom right" = "Rechts unten";
+"Gklet Position" = "Gklet-Position";
+"Position on screen" = "Position am Bildschirm";
+"Text alignment" = "Text im Gklet";
+"Align left" = "Linksbündig";
+"Center text" = "Zentriert";
+"Align right" = "Rechtsbündig";
+"Click a Gklet, then choose a position. Drag to fine-tune." = "Gklet anklicken, dann Position wählen. Feinjustieren durch Ziehen.";
+"No Gklet selected" = "Kein Gklet ausgewählt";
+"Sits above the desktop icons so clicks reach it directly. Otherwise it is clickable only while peeking." = "Liegt über den Desktop-Symbolen, damit Klicks direkt ankommen. Sonst nur im Peek anklickbar.";
+"This Gklet has no click action (onClick in config.json)." = "Dieses Gklet hat keine Klick-Aktion (onClick in config.json).";
+"Directly clickable" = "Direkt anklickbar";
+"Done" = "Fertig";
+"Space" = "Leertaste";
+"Try It" = "Ausprobieren";
+"Create" = "Anlegen";
+"New Gklet" = "Neues Gklet";
+"Shows the output of a shell command on your desktop. You place and size it with the mouse afterwards." = "Zeigt die Ausgabe eines Shell-Befehls auf dem Schreibtisch an. Position und Größe legst du danach mit der Maus fest.";
+"Name:" = "Name:";
+"Command:" = "Befehl:";
+"Interval (s):" = "Intervall (s):";
+"e.g. Disk" = "z. B. Festplatte";
+"Multiple lines allowed · enlarge the window for more room" = "Mehrzeilig möglich · Fenster aufziehen für mehr Platz";
+"Click “Try It” to see the command’s output here." = "Mit „Ausprobieren“ siehst du hier die Ausgabe des Befehls.";
+"Cancel" = "Abbrechen";
+"running …" = "läuft …";
+"(no output)" = "(keine Ausgabe)";
+"Importing the old configuration" = "Übernahme der alten Konfiguration";
+"~/.config/%@ could not be imported: %@" = "~/.config/%@ konnte nicht übernommen werden: %@";
+"Error in config.json" = "Fehler in config.json";
+"Invalid JSON: %@ %@" = "Ungültiges JSON: %@ %@";
+"Required field “%@” is missing (%@)." = "Pflichtfeld „%@“ fehlt (%@).";
+"Wrong type at %@: %@" = "Falscher Typ bei %@: %@";
+"Click: show all Gklets · Right-click: menu" = "Klick: alle Gklets zeigen · Rechtsklick: Menü";
+"Show All Gklets" = "Alle Gklets zeigen";
+"New Gklet …" = "Neues Gklet …";
+"Refresh All" = "Alle aktualisieren";
+"Reload Configuration" = "Konfiguration neu laden";
+"Edit config.json …" = "config.json bearbeiten …";
+"Show Config Folder in Finder" = "Konfigurationsordner im Finder";
+"Launch at Login" = "Beim Anmelden starten";
+"Quit Gklets" = "Gklets beenden";
+"Stop Editing" = "Bearbeiten beenden";
+"Edit Mode (move/resize)" = "Bearbeitungsmodus (verschieben/Größe)";
+"The LaunchAgent could not be created: %@" = "LaunchAgent konnte nicht angelegt werden: %@";
+"Keyboard shortcut" = "Tastenkombination";
+"“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+n\"" = "„%@“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+n\"";
+"%@ is already used by another app.\nChoose a different one under \"peekHotkey\" in config.json." = "%@ ist bereits von einer anderen App belegt.\nIn config.json unter \"peekHotkey\" eine andere wählen.";

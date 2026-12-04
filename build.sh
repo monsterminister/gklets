@@ -23,6 +23,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -31,6 +33,7 @@ PLIST
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R Defaults/scripts "$APP/Contents/Resources/scripts"   # default scripts for fresh installs
 cp Defaults/config.json "$APP/Contents/Resources/config.json"   # commented example config
+cp -R Localization/*.lproj "$APP/Contents/Resources/"   # UI translations
 # Sign with the local certificate if it exists (stable identity across builds, so
 # firewalls like Little Snitch keep recognizing the app); otherwise sign ad hoc.
 # Create the certificate once with: ./Tools/make_signing_cert.sh

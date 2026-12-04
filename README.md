@@ -101,9 +101,19 @@ These post the distributed notifications `at.local.gklets.toggleEdit`, `at.local
 - Automatic refresh after sleep and repositioning when displays change
 - Only one instance runs at a time
 
+## Languages
+The user interface is available in **English** and **German** and follows the macOS system language (System Settings → General → Language & Region; per app under "Applications").
+
+English is the base language in the code (`L("…")` in `Sources/main.swift`); translations live in `Localization/<language>.lproj/Localizable.strings`. To add a language, copy `Localization/de.lproj` to e.g. `fr.lproj`, translate the values and add the language code to `CFBundleLocalizations` in `build.sh`.
+
+To try another language without changing the system setting:
+```bash
+GKLETS_CONFIG_DIR=/tmp/gklets-test ~/Applications/Gklets.app/Contents/MacOS/Gklets -AppleLanguages '(en)'
+```
+
 ## Development
 - `GKLETS_CONFIG_DIR=/some/empty/dir ~/Applications/Gklets.app/Contents/MacOS/Gklets` runs a separate instance against another config folder – handy for testing a fresh install.
-- Documentation, code comments and script comments are maintained in English.
+- Documentation, code comments and script comments are maintained in English; UI texts are English in code with a German translation.
 
 ## License
 MIT – see [LICENSE](LICENSE).

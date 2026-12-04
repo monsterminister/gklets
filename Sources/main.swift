@@ -5,7 +5,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-// MARK: - Konfiguration
+// MARK: - Configuration
 
 struct GkletConfig: Codable {
     var name: String?
@@ -59,7 +59,7 @@ enum Paths {
 /// Minimal config used only if the bundled Defaults/config.json is missing.
 let fallbackConfigJSON = #"{ "gklets": [] }"#
 
-// MARK: - Verankerung
+// MARK: - Anchoring
 
 /// Nine anchor points on the screen. x/y in the config are distances from the matching edge
 /// (for "middle"/"center": the offset from the screen center), measured within the visible area
@@ -73,9 +73,9 @@ enum Anchor: String, CaseIterable {
     static func at(col: Int, row: Int) -> Anchor { allCases[row * 3 + col] }
 
     var title: String {
-        ["Links oben", "Mitte oben", "Rechts oben",
-         "Links mittig", "Mitte", "Rechts mittig",
-         "Links unten", "Mitte unten", "Rechts unten"][idx]
+        L(["Top left", "Top center", "Top right",
+           "Middle left", "Center", "Middle right",
+           "Bottom left", "Bottom center", "Bottom right"][idx])
     }
     var symbol: String {
         ["arrow.up.left", "arrow.up", "arrow.up.right",
@@ -112,7 +112,12 @@ func clamp(_ f: NSRect, to vf: NSRect) -> NSRect {
     return r
 }
 
-// MARK: - Hilfsfunktionen
+// MARK: - Localization
+
+/// UI text: English is the base language in code; translations live in <lang>.lproj/Localizable.strings.
+func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+
+// MARK: - Helpers
 
 func parseColor(_ hex: String?, fallback: NSColor) -> NSColor {
     guard var s = hex?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return fallback }
@@ -693,7 +698,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     private var anchorButtons: [NSButton] = []
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
-    private let clickableBox = NSButton(checkboxWithTitle: "Direkt anklickbar", target: nil, action: nil)
+    private let clickableBox = NSButton(checkboxWithTitle: L("Directly clickable"), target: nil, action: nil)
     static let aligns = ["left", "center", "right"]
 
     init() {
@@ -701,7 +706,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                    styleMask: [.titled, .closable, .utilityWindow, .hudWindow, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "Gklet-Position"
+        title = L("Gklet Position")
         isFloatingPanel = true
         level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         hidesOnDeactivate = false
@@ -720,7 +725,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         nameLabel.frame = NSRect(x: 12, y: 12, width: W - 24, height: 18)
         v.addSubview(nameLabel)
 
-        v.addSubview(caption("Position am Bildschirm", y: 42, x: left, w: gridW))
+        v.addSubview(caption(L("Position on screen"), y: 42, x: left, w: gridW))
         let bw: CGFloat = 56, bh: CGFloat = 34, gap: CGFloat = 6
         for a in Anchor.allCases {
             let b = NSButton(image: NSImage(systemSymbolName: a.symbol, accessibilityDescription: a.title)!,
@@ -735,11 +740,11 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
             anchorButtons.append(b)
         }
 
-        v.addSubview(caption("Text im Gklet", y: 190, x: left, w: gridW))
+        v.addSubview(caption(L("Text alignment"), y: 190, x: left, w: gridW))
         alignControl.segmentCount = 3
         alignControl.trackingMode = .selectOne
-        for (i, (sym, tip)) in [("text.alignleft", "Linksbündig"), ("text.aligncenter", "Zentriert"),
-                                ("text.alignright", "Rechtsbündig")].enumerated() {
+        for (i, (sym, tip)) in [("text.alignleft", L("Align left")), ("text.aligncenter", L("Center text")),
+                                ("text.alignright", L("Align right"))].enumerated() {
             alignControl.setImage(NSImage(systemSymbolName: sym, accessibilityDescription: tip), forSegment: i)
             alignControl.setToolTip(tip, forSegment: i)
             alignControl.setWidth((gridW - 8) / 3, forSegment: i)
@@ -757,7 +762,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         v.addSubview(alignControl)
 
         let hint = NSTextField(wrappingLabelWithString:
-            "Gklet anklicken, dann Position wählen. Feinjustieren durch Ziehen.")
+            L("Click a Gklet, then choose a position. Drag to fine-tune."))
         hint.font = .systemFont(ofSize: 10.5)
         hint.textColor = .secondaryLabelColor
         // compute the height from the text so nothing gets cut off
@@ -765,7 +770,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         hint.frame = NSRect(x: left, y: 274, width: gridW, height: hintH)
         v.addSubview(hint)
 
-        let done = NSButton(title: "Fertig", target: self, action: #selector(doneClicked))
+        let done = NSButton(title: L("Done"), target: self, action: #selector(doneClicked))
         done.bezelStyle = .rounded
         done.keyEquivalent = "\r"
         done.frame = NSRect(x: W - 92, y: hint.frame.maxY + 10, width: 80, height: 26)
@@ -792,7 +797,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
 
     /// Shows the settings of the selected Gklet (or disables everything).
     func show(for g: Gklet?) {
-        nameLabel.stringValue = g?.displayName ?? "Kein Gklet ausgewählt"
+        nameLabel.stringValue = g?.displayName ?? L("No Gklet selected")
         nameLabel.textColor = g == nil ? .secondaryLabelColor : .labelColor
         let current = g.flatMap { Anchor(rawValue: $0.config.anchor ?? "") }
         for (i, b) in anchorButtons.enumerated() {
@@ -808,8 +813,8 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         clickableBox.isEnabled = g?.hasClickAction == true
         clickableBox.state = (g.map { $0.restingLevel == Gklet.aboveIconsLevel } ?? false) ? .on : .off
         clickableBox.toolTip = g == nil || g!.hasClickAction
-            ? "Liegt über den Desktop-Symbolen, damit Klicks direkt ankommen. Sonst nur im Peek anklickbar."
-            : "Dieses Gklet hat keine Klick-Aktion (onClick in config.json)."
+            ? L("Sits above the desktop icons so clicks reach it directly. Otherwise it is clickable only while peeking.")
+            : L("This Gklet has no click action (onClick in config.json).")
     }
 
     @objc private func anchorClicked(_ sender: NSButton) { onAnchor?(Anchor.allCases[sender.tag]) }
@@ -868,7 +873,7 @@ struct HotKeySpec {
         if flags.contains(.option) { d += "⌥" }
         if flags.contains(.shift) { d += "⇧" }
         if flags.contains(.command) { d += "⌘" }
-        display = d + (key == "space" ? "Leertaste" : key.uppercased())
+        display = d + (key == "space" ? L("Space") : key.uppercased())
     }
 }
 
@@ -939,10 +944,10 @@ final class PeekVeil: NSWindow {
     }
 }
 
-// MARK: - "Neues Gklet" dialog
+// MARK: - "New Gklet" dialog
 
 /// Resizable window for creating a Gklet: name, multi-line command (grows with the
-/// window), interval and a "try it" preview. Runs modally; `run()` returns true on "Anlegen".
+/// window), interval and a "try it" preview. Runs modally; `run()` returns true on "Create".
 @MainActor
 final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
     private let nameField = NSTextField()
@@ -950,8 +955,8 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
     private let commandView: NSTextView
     private let commandScroll: NSScrollView
     private let preview = NSTextField(wrappingLabelWithString: "")
-    private let tryButton = NSButton(title: "Ausprobieren", target: nil, action: nil)
-    private let createButton = NSButton(title: "Anlegen", target: nil, action: nil)
+    private let tryButton = NSButton(title: L("Try It"), target: nil, action: nil)
+    private let createButton = NSButton(title: L("Create"), target: nil, action: nil)
     private let shell: String, path: String
     private var accepted = false
 
@@ -963,7 +968,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         super.init(contentRect: NSRect(x: 0, y: 0, width: 500, height: 450),
                    styleMask: [.titled, .closable, .resizable],
                    backing: .buffered, defer: false)
-        title = "Neues Gklet"
+        title = L("New Gklet")
         delegate = self
         isReleasedWhenClosed = false
         contentMinSize = NSSize(width: 460, height: 420)
@@ -974,7 +979,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
 
     var name: String {
         let n = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return n.isEmpty ? "Neues Gklet" : n
+        return n.isEmpty ? L("New Gklet") : n
     }
     var command: String { commandView.string.trimmingCharacters(in: .whitespacesAndNewlines) }
     var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
@@ -998,10 +1003,10 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
             return l
         }
         let info = NSTextField(wrappingLabelWithString:
-            "Zeigt die Ausgabe eines Shell-Befehls auf dem Schreibtisch an. Position und Größe legst du danach mit der Maus fest.")
+            L("Shows the output of a shell command on your desktop. You place and size it with the mouse afterwards."))
         info.textColor = .secondaryLabelColor
-        let nameLabel = label("Name:"), cmdLabel = label("Befehl:"), intervalLabel = label("Intervall (s):")
-        nameField.placeholderString = "z. B. Festplatte"
+        let nameLabel = label(L("Name:")), cmdLabel = label(L("Command:")), intervalLabel = label(L("Interval (s):"))
+        nameField.placeholderString = L("e.g. Disk")
         intervalField.stringValue = "60"
         intervalField.delegate = self
         nameField.delegate = self
@@ -1019,7 +1024,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         commandView.delegate = self
         commandScroll.borderType = .bezelBorder
         commandScroll.hasVerticalScroller = true
-        let cmdHint = NSTextField(labelWithString: "Mehrzeilig möglich · Fenster aufziehen für mehr Platz")
+        let cmdHint = NSTextField(labelWithString: L("Multiple lines allowed · enlarge the window for more room"))
         cmdHint.font = .systemFont(ofSize: 10.5)
         cmdHint.textColor = .tertiaryLabelColor
 
@@ -1036,12 +1041,12 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         preview.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         preview.textColor = .secondaryLabelColor
         preview.lineBreakMode = .byWordWrapping
-        preview.stringValue = "Mit „Ausprobieren“ siehst du hier die Ausgabe des Befehls."
+        preview.stringValue = L("Click “Try It” to see the command’s output here.")
         preview.frame = box.contentView!.bounds
         preview.autoresizingMask = [.width, .height]
         box.contentView?.addSubview(preview)
 
-        let cancel = NSButton(title: "Abbrechen", target: self, action: #selector(cancelClicked))
+        let cancel = NSButton(title: L("Cancel"), target: self, action: #selector(cancelClicked))
         cancel.keyEquivalent = "\u{1b}"
         createButton.target = self
         createButton.action = #selector(createClicked)
@@ -1119,7 +1124,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
     }
 
     @objc private func tryCommand() {
-        preview.stringValue = "läuft …"
+        preview.stringValue = L("running …")
         runShell(command, shell: shell, path: path, timeout: 10) { [weak self] out in
             guard let self else { return }
             let lines = out.split(separator: "\n", omittingEmptySubsequences: false)
@@ -1127,7 +1132,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
             let plain = sgrRegex.stringByReplacingMatches(in: shown, range: NSRange(shown.startIndex..., in: shown), withTemplate: "")
             self.preview.textColor = .labelColor
             self.preview.lineBreakMode = .byClipping   // keep columns of command output aligned
-            self.preview.stringValue = plain.isEmpty ? "(keine Ausgabe)" : plain
+            self.preview.stringValue = plain.isEmpty ? L("(no output)") : plain
         }
     }
 
@@ -1314,8 +1319,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                 }
             } catch {
-                alert("Übernahme der alten Konfiguration",
-                      "~/.config/\(old) konnte nicht übernommen werden: \(error.localizedDescription)")
+                alert(L("Importing the old configuration"),
+                      String(format: L("~/.config/%@ could not be imported: %@"), old, error.localizedDescription))
             }
             return
         }
@@ -1343,7 +1348,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let msg = describe(error)
             if showErrors || msg != lastError {
                 lastError = msg
-                alert("Fehler in config.json", msg)
+                alert(L("Error in config.json"), msg)
             }
             return
         }
@@ -1363,11 +1368,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func describe(_ error: Error) -> String {
         switch error {
         case DecodingError.dataCorrupted(let c):
-            return "Ungültiges JSON: \(c.debugDescription) \((c.underlyingError as NSError?)?.userInfo["NSDebugDescription"] ?? "")"
+            return String(format: L("Invalid JSON: %@ %@"), c.debugDescription,
+                          "\((c.underlyingError as NSError?)?.userInfo["NSDebugDescription"] ?? "")")
         case DecodingError.keyNotFound(let k, let c):
-            return "Pflichtfeld „\(k.stringValue)“ fehlt (\(pathString(c.codingPath)))."
+            return String(format: L("Required field “%@” is missing (%@)."), k.stringValue, pathString(c.codingPath))
         case DecodingError.typeMismatch(_, let c), DecodingError.valueNotFound(_, let c):
-            return "Falscher Typ bei \(pathString(c.codingPath)): \(c.debugDescription)"
+            return String(format: L("Wrong type at %@: %@"), pathString(c.codingPath), c.debugDescription)
         default:
             return error.localizedDescription
         }
@@ -1496,7 +1502,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusItemClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        statusItem.button?.toolTip = "Klick: alle Gklets zeigen · Rechtsklick: Menü"
+        statusItem.button?.toolTip = L("Click: show all Gklets · Right-click: menu")
     }
 
     /// Left click shows all Gklets; right click, ⌃-click or ⌥-click (and any click in edit mode) opens the menu.
@@ -1517,16 +1523,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let peek = item("Alle Gklets zeigen", #selector(peekNow), hotKeySpec?.menuKey ?? "")
+        let peek = item(L("Show All Gklets"), #selector(peekNow), hotKeySpec?.menuKey ?? "")
         if let spec = hotKeySpec { peek.keyEquivalentModifierMask = spec.menuModifiers }
         menu.addItem(peek)
         menu.addItem(.separator())
-        let edit = item(editing ? "Bearbeiten beenden" : "Bearbeitungsmodus (verschieben/Größe)", #selector(toggleEditing), "e")
+        let edit = item(editing ? L("Stop Editing") : L("Edit Mode (move/resize)"), #selector(toggleEditing), "e")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
-        menu.addItem(item("Neues Gklet …", #selector(newGklet), "n"))
-        menu.addItem(item("Alle aktualisieren", #selector(refreshAll), "r"))
-        menu.addItem(item("Konfiguration neu laden", #selector(reload), "l"))
+        menu.addItem(item(L("New Gklet …"), #selector(newGklet), "n"))
+        menu.addItem(item(L("Refresh All"), #selector(refreshAll), "r"))
+        menu.addItem(item(L("Reload Configuration"), #selector(reload), "l"))
         menu.addItem(.separator())
 
         let header = NSMenuItem(title: "Gklets", action: nil, keyEquivalent: "")
@@ -1540,13 +1546,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(mi)
         }
         menu.addItem(.separator())
-        menu.addItem(item("config.json bearbeiten …", #selector(editConfig), ","))
-        menu.addItem(item("Konfigurationsordner im Finder", #selector(revealConfig), ""))
-        let login = item("Beim Anmelden starten", #selector(toggleLogin), "")
+        menu.addItem(item(L("Edit config.json …"), #selector(editConfig), ","))
+        menu.addItem(item(L("Show Config Folder in Finder"), #selector(revealConfig), ""))
+        let login = item(L("Launch at Login"), #selector(toggleLogin), "")
         login.state = FileManager.default.fileExists(atPath: Paths.launchAgent.path) ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
-        menu.addItem(item("Gklets beenden", #selector(quit), "q"))
+        menu.addItem(item(L("Quit Gklets"), #selector(quit), "q"))
     }
 
     func item(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {
@@ -1620,7 +1626,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try data.write(to: Paths.launchAgent)
             _ = uid
         } catch {
-            alert("Autostart", "LaunchAgent konnte nicht angelegt werden: \(error.localizedDescription)")
+            alert(L("Launch at Login"), String(format: L("The LaunchAgent could not be created: %@"), error.localizedDescription))
         }
     }
 
@@ -1770,11 +1776,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeySpec = nil
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         guard let spec = HotKeySpec(text) else {
-            alert("Tastenkombination", "„\(text)“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+n\"")
+            alert(L("Keyboard shortcut"), String(format: L("“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+n\""), text))
             return
         }
         guard let hk = HotKey(spec) else {
-            alert("Tastenkombination", "\(spec.display) ist bereits von einer anderen App belegt.\nIn config.json unter \"peekHotkey\" eine andere wählen.")
+            alert(L("Keyboard shortcut"), String(format: L("%@ is already used by another app.\nChoose a different one under \"peekHotkey\" in config.json."), spec.display))
             return
         }
         hk.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotKeyPressed() } }
