@@ -734,6 +734,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     var onAlign: ((String) -> Void)?
     var onAboveIcons: ((Bool) -> Void)?
     var onDone: (() -> Void)?
+    var onNew: (() -> Void)?
     private var anchorButtons: [NSButton] = []
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
@@ -814,6 +815,12 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         done.keyEquivalent = "\r"
         done.frame = NSRect(x: W - 92, y: hint.frame.maxY + 10, width: 80, height: 26)
         v.addSubview(done)
+
+        let new = NSButton(title: L("New Gklet …"), target: self, action: #selector(newClicked))
+        new.bezelStyle = .rounded
+        new.sizeToFit()
+        new.frame = NSRect(x: 12, y: done.frame.minY, width: max(new.frame.width, 90), height: 26)
+        v.addSubview(new)
         let contentH = done.frame.maxY + 12
 
         setFrameAutosaveName("GkletPositionPanel")
@@ -863,6 +870,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     }
     @objc private func clickableChanged(_ sender: NSButton) { onAboveIcons?(sender.state == .on) }
     @objc private func doneClicked() { onDone?() }
+    @objc private func newClicked() { onNew?() }
     func windowWillClose(_ notification: Notification) { onDone?() }
 }
 
@@ -1236,6 +1244,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         p.onAlign = { [weak self] al in self?.chooseAlign(al) }
         p.onAboveIcons = { [weak self] on in self?.chooseAboveIcons(on) }
         p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
+        p.onNew = { [weak self] in self?.newGklet() }
         return p
     }()
     var lastModDate: Date?
@@ -1568,9 +1577,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let edit = item(editing ? L("Stop Editing") : L("Edit Mode"), #selector(toggleEditing), "")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
-        menu.addItem(item(L("New Gklet …"), #selector(newGklet), ""))
-        menu.addItem(item(L("Refresh All"), #selector(refreshAll), ""))
-        menu.addItem(item(L("Reload Configuration"), #selector(reload), ""))
+        menu.addItem(item(L("Refresh"), #selector(reload), ""))   // reloads config.json and re-runs every Gklet
         menu.addItem(.separator())
 
         let header = NSMenuItem(title: "Gklets", action: nil, keyEquivalent: "")
@@ -1614,7 +1621,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc func refreshAll() { gklets.forEach { $0.refresh() } }
     @objc func reload() { loadConfig(showErrors: true) }
 
     @objc func toggleGklet(_ sender: NSMenuItem) {

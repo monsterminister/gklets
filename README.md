@@ -56,8 +56,7 @@ cd gklets
 1. After the first start you see a clock with date and weather, a calendar and a system-info panel on your desktop.
 2. **Click the menu bar icon** (a little window with `>_`) to bring all Gklets to the front for two seconds.
 3. **Right-click the icon** for the menu:
-   - **New Gklet …** – enter a name, a command and an interval, try the command right in the dialog, then place the new Gklet with the mouse
-   - **Edit Mode** – move and resize Gklets, choose positions in the *Gklet Position* panel
+   - **Edit Mode** – move and resize Gklets, choose positions in the *Gklet Position* panel, and add new Gklets with **New Gklet …**
    - **Edit config.json …** – everything else; changes apply within 2 seconds
    - **Launch at Login**
 4. Open `~/.config/gklets/config.json`: the top of the file explains every field, and at the end of the list you find more example Gklets to switch on.
@@ -79,10 +78,12 @@ Right-click the menu bar icon → **Edit Mode**. Drag Gklets with the mouse and 
 - pick the **text alignment** (left, center, right),
 - tick **Directly clickable** to keep a Gklet with a click action above the desktop icons, so a click reaches it directly (otherwise click actions work while peeking).
 
+**New Gklet …** in the panel asks for a name, a command and an interval – try the command right in the dialog – and adds the new Gklet sized to its output, ready to be placed.
+
 When you drag a Gklet, its anchor is set to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, the Gklet shows up on the main screen.
 
 ### Menu
-Right-click (or ⌃-click / ⌥-click) the menu bar icon: show all Gklets, new Gklet, edit mode, refresh, reload configuration, turn single Gklets on or off, edit `config.json`, show the config folder, launch at login, quit.
+Right-click (or ⌃-click / ⌥-click) the menu bar icon: show all Gklets, edit mode, refresh (reloads `config.json` and runs every Gklet again), turn single Gklets on or off, edit `config.json`, open the config folder, launch at login, quit. Hover over the icon to see the peek shortcut.
 
 ## Configuration: `~/.config/gklets/config.json`
 
