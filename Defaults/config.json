@@ -64,9 +64,9 @@
     //  Even easier: right-click the menu bar icon → "New Gklet …" ("Neues Gklet …").
     //  It asks for name, command and interval and writes the entry for you.
     // ───────────────────────────────────────────────────────────────────────────
-    // ── Gklet: Uhr & Wetter – time, date and weather (scripts clock.sh and weather.sh)
+    // ── Gklet: clock & weather – time, date and weather (scripts clock.sh and weather.sh)
     {
-      "name": "Uhr & Wetter",
+      "name": "clock & weather",
       "command": "\"{{SCRIPTS}}/clock.sh\"",
       "interval": 5,
       "timeout": 15,
@@ -87,9 +87,9 @@
         { "fontSize": 13, "fontWeight": "regular", "color": "#FFFFFFAA" }
       ]
     },
-    // ── Gklet: Kalender – month calendar with today highlighted (script calendar.sh)
+    // ── Gklet: calendar – month calendar with today highlighted (script calendar.sh)
     {
-      "name": "Kalender",
+      "name": "calendar",
       "command": "\"{{SCRIPTS}}/calendar.sh\"",
       "interval": 600,
       "onClick": "open -b com.apple.iCal",
@@ -105,9 +105,9 @@
       "cornerRadius": 10,
       "padding": 10
     },
-    // ── Gklet: Top CPU – apps using the most CPU
+    // ── Gklet: top cpu – apps using the most CPU
     {
-      "name": "Top CPU",
+      "name": "top cpu",
       "command": "ps -Aceo pcpu,comm -r | head -8",
       "interval": 5,
       "onClick": "open -b com.apple.ActivityMonitor",
@@ -122,9 +122,9 @@
       "cornerRadius": 10,
       "padding": 10
     },
-    // ── Gklet: Sysinfo – machine, network, memory, disk, battery and uptime (script sysinfo.sh)
+    // ── Gklet: sysinfo – machine, network, memory, disk, battery and uptime (script sysinfo.sh)
     {
-      "name": "Sysinfo",
+      "name": "sysinfo",
       "command": "\"{{SCRIPTS}}/sysinfo.sh\"",
       "interval": 60,
       "timeout": 15,
@@ -168,7 +168,7 @@
     //   "anchor": "right",
     //   "x": 24,
     //   "y": 0,
-    //   "width": 380,
+    //   "width": 420,
     //   "height": 120,
     //   "fontSize": 13,
     //   "color": "#FFFFFFCC",
