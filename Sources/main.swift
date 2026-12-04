@@ -48,7 +48,7 @@ struct AppConfig: Codable {
     var shell: String?
     var path: String?
     var gklets: [GkletConfig]
-    var peekHotkey: String?    // global shortcut to show all Gklets, e.g. "ctrl+opt+cmd+n" ("" = off)
+    var peekHotkey: String?    // global shortcut to show all Gklets, e.g. "ctrl+opt+cmd+space" ("" = off)
     var peekSeconds: Double?   // how long they stay in front, default 2
     var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
     var aboveIcons: Bool?      // default for all Gklets: false = behind the desktop icons (default), true = above
@@ -868,7 +868,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
 
 // MARK: - Peek (show all Gklets in front for a moment)
 
-/// A parsed global shortcut such as "ctrl+opt+cmd+n".
+/// A parsed global shortcut such as "ctrl+opt+cmd+space".
 struct HotKeySpec {
     let keyCode: UInt32
     let carbonModifiers: UInt32
@@ -1808,14 +1808,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// (Re-)registers the global shortcut when the config value changes.
     func updateHotKey() {
-        let text = appConfig.peekHotkey ?? "ctrl+opt+cmd+n"
+        let text = appConfig.peekHotkey ?? "ctrl+opt+cmd+space"
         guard text != registeredHotKey else { return }
         registeredHotKey = text
         hotKey = nil
         hotKeySpec = nil
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         guard let spec = HotKeySpec(text) else {
-            alert(L("Keyboard shortcut"), String(format: L("“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+n\""), text))
+            alert(L("Keyboard shortcut"), String(format: L("“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+space\""), text))
             return
         }
         guard let hk = HotKey(spec) else {

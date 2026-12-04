@@ -57,5 +57,5 @@
 "Edit Mode (move/resize)" = "Bearbeitungsmodus (verschieben/Größe)";
 "The LaunchAgent could not be created: %@" = "LaunchAgent konnte nicht angelegt werden: %@";
 "Keyboard shortcut" = "Tastenkombination";
-"“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+n\"" = "„%@“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+n\"";
+"“%@” is not a valid keyboard shortcut.\nExample: \"ctrl+opt+cmd+space\"" = "„%@“ ist keine gültige Tastenkombination.\nBeispiel: \"ctrl+opt+cmd+space\"";
 "%@ is already used by another app.\nChoose a different one under \"peekHotkey\" in config.json." = "%@ ist bereits von einer anderen App belegt.\nIn config.json unter \"peekHotkey\" eine andere wählen.";

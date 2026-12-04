@@ -23,7 +23,7 @@ If you can write it in the Terminal, you can put it on your desktop.
 - **Any shell command as a widget** – clock, calendar, system info, weather, ping, disk space, your own scripts …
 - **Stays put on every screen** – anchor a Gklet to one of 9 positions (corners, edges, center); it keeps its place when you switch between your laptop and a big monitor
 - **Edit mode** – drag and resize Gklets with the mouse, pick positions and text alignment in a small panel
-- **Peek** – click the menu bar icon or press **⌃⌥⌘N** to bring all Gklets in front of your windows for a moment
+- **Peek** – click the menu bar icon or press **⌃⌥⌘Space** to bring all Gklets in front of your windows for a moment
 - **Behind the desktop icons** – Gklets sit between wallpaper and icons, so you can still drop files on your desktop
 - **Click actions** – e.g. click the calendar to open Calendar
 - **Colors** – ANSI escape codes from your scripts are rendered (bold, dim, 16/256/RGB colors)
@@ -67,7 +67,7 @@ cd gklets
 ### Peek – show all Gklets for a moment
 Gklets live on the desktop, behind your windows. To glance at them:
 - **click the menu bar icon**, or
-- press **⌃⌥⌘N** (configurable): tap it to show them for 2 seconds, hold it to keep them visible until you let go, tap again to hide them right away.
+- press **⌃⌥⌘Space** (configurable): tap it to show them for 2 seconds, hold it to keep them visible until you let go, tap again to hide them right away.
 
 They fade in front of a frosted, slightly tinted screen and go back afterwards. Clicking the background ends the peek early; Gklets with a click action are clickable while shown.
 
@@ -122,7 +122,7 @@ The smallest possible Gklet:
 |---|---|---|
 | `shell` | Shell used to run commands | `/bin/zsh` |
 | `path` | PATH for all commands (includes Homebrew) | |
-| `peekHotkey` | Global shortcut to show all Gklets, e.g. `ctrl+opt+cmd+n`, `cmd+shift+space`, `ctrl+f12`. Modifiers: `ctrl`, `opt`, `cmd`, `shift`; keys: `a`–`z`, `0`–`9`, `space`, `f1`–`f12` (US key positions). Empty string = off. | `ctrl+opt+cmd+n` |
+| `peekHotkey` | Global shortcut to show all Gklets, e.g. `ctrl+opt+cmd+space`, `cmd+shift+space`, `ctrl+f12`. Modifiers: `ctrl`, `opt`, `cmd`, `shift`; keys: `a`–`z`, `0`–`9`, `space`, `f1`–`f12` (US key positions). Empty string = off. | `ctrl+opt+cmd+space` |
 | `peekSeconds` | How long the Gklets stay in front after a tap or click | 2 |
 | `peekVeil` | Strength of the frosted background while peeking: `0` = none, `1` = full blur | 0.5 |
 | `peekColor` | Tint of that background, `#RRGGBB` or `#RRGGBBAA` (AA = opacity), e.g. `#1E3A8A55` for a blue tint | `#00000033` |
