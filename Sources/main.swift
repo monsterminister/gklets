@@ -41,6 +41,7 @@ struct LineStyle: Codable {
     var fontSize: Double?
     var fontWeight: String?
     var color: String?
+    var spaceBefore: Double?   // extra space above this line, in points
 }
 
 struct AppConfig: Codable {
@@ -202,9 +203,17 @@ func xterm256(_ n: Int) -> NSColor {
 /// Converts text with ANSI codes into attributed text.
 /// Supports: bold, dim, italic, underline, inverse, 16/256/RGB colors.
 func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSTextAlignment,
-                    lineFonts: [NSFont] = [], lineColors: [NSColor?] = []) -> NSAttributedString {
+                    lineFonts: [NSFont] = [], lineColors: [NSColor?] = [],
+                    lineSpacesBefore: [CGFloat] = []) -> NSAttributedString {
     let para = NSMutableParagraphStyle()
     para.alignment = alignment
+    // one paragraph style per line when lines have their own spacing (the last value repeats)
+    let paras: [NSParagraphStyle] = lineSpacesBefore.map { space in
+        let p = NSMutableParagraphStyle()
+        p.alignment = alignment
+        p.paragraphSpacingBefore = space
+        return p
+    }
     let out = NSMutableAttributedString()
     var fg: NSColor?, bg: NSColor?
     var bold = false, dim = false, italic = false, underline = false, inverse = false
@@ -219,7 +228,9 @@ func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSText
         var back = bg
         if inverse { back = fg ?? lineColor ?? color; text = bg ?? .black }
         if dim { text = text.withAlphaComponent(text.alphaComponent * 0.5) }
-        var a: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: text, .paragraphStyle: para]
+        let lineIndex = paras.isEmpty ? 0 : min(line, paras.count - 1)
+        var a: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: text,
+                                                .paragraphStyle: paras.isEmpty ? para : paras[lineIndex]]
         if let back { a[.backgroundColor] = back }
         if underline { a[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         return a
@@ -605,7 +616,8 @@ final class Gklet {
             output, font: makeFont(config), color: base, alignment: label.alignment,
             lineFonts: styles.map { makeFont(name: $0.font ?? config.font, size: $0.fontSize ?? config.fontSize,
                                              weight: $0.fontWeight ?? config.fontWeight) },
-            lineColors: styles.map { $0.color.map { parseColor($0, fallback: base) } })
+            lineColors: styles.map { $0.color.map { parseColor($0, fallback: base) } },
+            lineSpacesBefore: styles.contains { $0.spaceBefore != nil } ? styles.map { CGFloat($0.spaceBefore ?? 0) } : [])
     }
 
     func setSelected(_ on: Bool) { overlay.selected = on }

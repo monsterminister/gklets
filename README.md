@@ -59,7 +59,7 @@ The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and traili
 | `color`, `background` | `#RRGGBB` or `#RRGGBBAA` | white / transparent |
 | `align` | `left`, `center`, `right` | `left` |
 | `shadow`, `cornerRadius`, `padding` | Appearance | off / 0 / 0 |
-| `lineStyles` | A style per output line: `[{ "fontSize": 96, "fontWeight": "thin" }, { "fontSize": 22, "color": "#FFFFFFCC" }]`. Each entry may set `font`, `fontSize`, `fontWeight`, `color`; the last one repeats for further lines. | – |
+| `lineStyles` | A style per output line: `[{ "fontSize": 96, "fontWeight": "thin" }, { "fontSize": 22, "color": "#FFFFFFCC" }]`. Each entry may set `font`, `fontSize`, `fontWeight`, `color` and `spaceBefore` (extra space above the line, in points); the last one repeats for further lines. | – |
 
 Global settings:
 | Field | Meaning | Default |
@@ -81,6 +81,8 @@ On first launch, Gklets copies its example scripts to `~/.config/gklets/scripts/
 - **`calendar.sh`** – month calendar with settings at the top: week start (Monday/Sunday), highlight style for today, dimmed weekends, ISO week numbers, Austrian public holidays, language. Pass a date to show another month: `calendar.sh 2027-04-15`.
 
 The templates live in `Defaults/scripts/` and ship inside the app bundle.
+
+The example config also contains **commented-out example Gklets** at the end of the list – world clock, top memory, disks, battery bar, online status (ping), computer label (name and IP in big letters, handy on school or lab computers), countdown, now playing (Music) and an image. Remove the `//` in front of an entry's lines to enable it.
 
 ## Colors in scripts (ANSI)
 Gklets understands the usual terminal escape codes, e.g.:

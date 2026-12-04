@@ -27,7 +27,7 @@
 //    cornerRadius    rounded corners in points
 //    padding         inner margin in points
 //    lineStyles      a style per output line, e.g. [{ "fontSize": 96 }, { "fontSize": 22, "color": "#FFFFFFCC" }]
-//                    – each may set font, fontSize, fontWeight, color; the last style repeats
+//                    – each may set font, fontSize, fontWeight, color, spaceBefore (points); the last style repeats
 //
 //  Tip: position, size, anchor and alignment are easiest to set in edit mode
 //  (right-click the menu bar icon → Bearbeitungsmodus).
@@ -51,7 +51,7 @@
       "x": 0,
       "y": 10,
       "width": 640,
-      "height": 210,
+      "height": 220,
       "font": "system",
       "color": "#FFFFFFEE",
       "align": "center",
@@ -59,7 +59,7 @@
       "lineStyles": [   // one style per output line: time, date, weather, weather details
         { "fontSize": 96, "fontWeight": "thin" },
         { "fontSize": 22, "fontWeight": "light", "color": "#FFFFFFCC" },
-        { "fontSize": 18, "fontWeight": "regular" },
+        { "fontSize": 18, "fontWeight": "regular", "spaceBefore": 10 },
         { "fontSize": 13, "fontWeight": "regular", "color": "#FFFFFFAA" }
       ]
     },
@@ -113,5 +113,162 @@
       "cornerRadius": 10,
       "padding": 10
     }
+    // ── More examples below: remove the "//" in front of the lines of an entry to enable it ──
+	// ,
+    // ── example: world clock – the time in other cities (edit the list of cities)
+    // {
+    //   "name": "world clock",
+    //   "command": "for z in \"Wien:Europe/Vienna\" \"New York:America/New_York\" \"Tokio:Asia/Tokyo\" \"Sydney:Australia/Sydney\"; do printf \"%-10s %s\\n\" \"${z%%:*}\" \"$(TZ=${z#*:} date \"+%H:%M  %a\")\"; done",
+    //   "interval": 30,
+    //   "onClick": "open -b com.apple.clock",
+    //   "anchor": "topRight",
+    //   "x": 24,
+    //   "y": 24,
+    //   "width": 230,
+    //   "height": 96,
+    //   "fontSize": 13,
+    //   "color": "#FFFFFFCC",
+    //   "background": "#00000055",
+    //   "cornerRadius": 10,
+    //   "padding": 10
+    // }
+	// ,
+    // ── example: top memory – apps using the most RAM
+    // {
+    //   "name": "top memory",
+    //   "command": "ps -Aceo rss=,comm= -m | head -6 | awk '{printf \"%6.0f MB  %s\\n\", $1/1024, substr(substr($0, index($0,$2)), 1, 34)}'",
+    //   "interval": 10,
+    //   "onClick": "open -b com.apple.ActivityMonitor",
+    //   "anchor": "right",
+    //   "x": 24,
+    //   "y": 0,
+    //   "width": 380,
+    //   "height": 120,
+    //   "fontSize": 13,
+    //   "color": "#FFFFFFCC",
+    //   "background": "#00000055",
+    //   "cornerRadius": 10,
+    //   "padding": 10
+    // }
+	// ,
+    // ── example: disks – free space on the internal and external drives
+    // {
+    //   "name": "disks",
+    //   "command": "df -H -l | awk 'NR>1 && ($NF == \"/System/Volumes/Data\" || ($NF ~ /^\\/Volumes\\// && $NF !~ /Recovery|Preboot|Update|xarts|iSCPreboot|Hardware/)) {n=split($NF,a,\"/\"); name=($NF==\"/System/Volumes/Data\"?\"Macintosh HD\":a[n]); printf \"%-16s %5s of %5s  %s\\n\", name, $3, $2, $5}'",
+    //   "interval": 120,
+    //   "onClick": "open /Volumes",
+    //   "anchor": "right",
+    //   "x": 24,
+    //   "y": -110,
+    //   "width": 380,
+    //   "height": 60,
+    //   "fontSize": 13,
+    //   "color": "#FFFFFFCC",
+    //   "background": "#00000055",
+    //   "cornerRadius": 10,
+    //   "padding": 10
+    // }
+	// ,
+    // ── example: battery bar – green bar, red below 20 %
+    // {
+    //   "name": "battery bar",
+    //   "command": "b=$(pmset -g batt | grep -Eo \"[0-9]+%; [a-zA-Z ]+\" | head -1); [ -z \"$b\" ] && { echo \"no battery\"; exit; }; p=${b%%%*}; n=$((p/5)); bar=$(printf \"%${n}s\" \"\"); rest=$(printf \"%$((20-n))s\" \"\"); c=32; [ $p -lt 20 ] && c=31; printf \"\\e[${c}m%s\\e[2m%s\\e[0m %s%%  %s\\n\" \"${bar// /█}\" \"${rest// /░}\" \"$p\" \"${b#*; }\"",
+    //   "interval": 60,
+    //   "anchor": "bottomRight",
+    //   "x": 24,
+    //   "y": 24,
+    //   "width": 330,
+    //   "height": 24,
+    //   "fontSize": 13,
+    //   "color": "#FFFFFFCC",
+    //   "shadow": true
+    // }
+	// ,
+    // ── example: online – is the internet reachable? (ping, green/red)
+    // {
+    //   "name": "online",
+    //   "command": "for h in 1.1.1.1 github.com; do ms=$(ping -c1 -t2 $h 2>/dev/null | awk -F\"/\" \"/round-trip/{printf \\\"%.0f\\\", \\$5}\"); if [ -n \"$ms\" ]; then printf \"\\e[32m●\\e[0m %-12s %s ms\\n\" $h $ms; else printf \"\\e[31m●\\e[0m %-12s offline\\n\" $h; fi; done",
+    //   "interval": 30,
+    //   "timeout": 10,
+    //   "anchor": "bottomRight",
+    //   "x": 24,
+    //   "y": 64,
+    //   "width": 230,
+    //   "height": 56,
+    //   "fontSize": 13,
+    //   "color": "#FFFFFFCC",
+    //   "background": "#00000055",
+    //   "cornerRadius": 10,
+    //   "padding": 10
+    // }
+	// ,
+    // ── example: computer label – name and IP in big letters, handy on school/lab computers
+    // {
+    //   "name": "computer label",
+    //   "command": "scutil --get ComputerName; ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 'no network'",
+    //   "interval": 60,
+    //   "anchor": "bottom",
+    //   "x": 0,
+    //   "y": 24,
+    //   "width": 520,
+    //   "height": 80,
+    //   "font": "system",
+    //   "color": "#FFFFFFEE",
+    //   "align": "center",
+    //   "shadow": true,
+    //   "lineStyles": [
+    //     { "fontSize": 34, "fontWeight": "semibold" },
+    //     { "fontSize": 16, "fontWeight": "light", "color": "#FFFFFFAA" }
+    //   ]
+    // }
+	// ,
+    // ── example: countdown – days until a date (set the date and the text)
+    // {
+    //   "name": "countdown",
+    //   "command": "t=2027-07-03; echo \"$(( ($(date -j -f %Y-%m-%d $t +%s) - $(date +%s)) / 86400 + 1 )) days until summer break\"",
+    //   "interval": 3600,
+    //   "anchor": "top",
+    //   "x": 0,
+    //   "y": 250,
+    //   "width": 420,
+    //   "height": 26,
+    //   "font": "system",
+    //   "fontSize": 17,
+    //   "fontWeight": "light",
+    //   "color": "#FFFFFFCC",
+    //   "align": "center",
+    //   "shadow": true
+    // }
+	// ,
+    // ── example: now playing – current song in Music (macOS asks once for permission to control Music)
+    // {
+    //   "name": "now playing",
+    //   "command": "osascript -e 'if application \"Music\" is running then tell application \"Music\" to if player state is playing then return \"♪ \" & (name of current track) & \" – \" & (artist of current track)' -e 'return \"\"'",
+    //   "interval": 5,
+    //   "onClick": "open -b com.apple.Music",
+    //   "anchor": "bottom",
+    //   "x": 0,
+    //   "y": 120,
+    //   "width": 520,
+    //   "height": 24,
+    //   "font": "system",
+    //   "fontSize": 15,
+    //   "color": "#FFFFFFCC",
+    //   "align": "center",
+    //   "shadow": true
+    // }
+	// ,
+    // ── example: image – shows a picture (file path or URL), e.g. a logo or a webcam image
+    // {
+    //   "name": "image",
+    //   "type": "image",
+    //   "path": "~/Pictures/logo.png",
+    //   "interval": 0,
+    //   "anchor": "center",
+    //   "x": 0,
+    //   "y": 0,
+    //   "width": 300,
+    //   "height": 200
+    // }
   ]
 }
