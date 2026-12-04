@@ -285,17 +285,17 @@
     //   "shadow": true
     // }
 	// ,
-    // ── Gklet: image – shows a picture (file path or URL), e.g. a logo or a webcam image
+    // ── Gklet: image – shows a picture from a file or a URL; here the wttr.in weather card (any PNG/JPEG works, e.g. a logo or a webcam)
     // {
     //   "name": "image",
     //   "type": "image",
-    //   "path": "~/Pictures/logo.png",
-    //   "interval": 0,
+    //   "path": "https://wttr.in/Wien_0pq.png",
+    //   "interval": 1800,
     //   "anchor": "center",
     //   "x": 0,
     //   "y": 0,
-    //   "width": 300,
-    //   "height": 200
+    //   "width": 360,
+    //   "height": 180
     // }
   ]
 }

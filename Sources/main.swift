@@ -474,6 +474,11 @@ final class Gklet {
         label.maximumNumberOfLines = 0
         label.cell?.wraps = false
         imageView.imageScaling = .scaleProportionallyUpOrDown
+        // the image adapts to the Gklet's size, never the other way round
+        for o in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+            imageView.setContentCompressionResistancePriority(.defaultLow, for: o)
+            imageView.setContentHuggingPriority(.defaultLow, for: o)
+        }
 
         overlay.onFrameCommitted = { [weak self] in self?.commitFrame() }
         overlay.onClick = { [weak self] in self?.runClickAction() }

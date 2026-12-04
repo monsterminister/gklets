@@ -138,7 +138,7 @@ On first launch, Gklets copies its scripts to `~/.config/gklets/scripts/` (exist
 - **`calendar.sh`** – month calendar: week start (Monday/Sunday), highlight style for today, dimmed weekends, ISO week numbers, Austrian public holidays, language. Pass a date to show another month: `calendar.sh 2027-04-15`.
 - **`sysinfo.sh`** – machine, network, memory, disk, battery, load and uptime, with many variants.
 
-**Example Gklets** – commented out at the end of the Gklet list in `config.json`: world clock, top memory, disks, battery bar, online status (ping), computer label (name and IP in big letters, handy on lab computers), countdown, now playing (Music) and an image. Remove the `//` in front of an entry's lines to enable it.
+**Example Gklets** – commented out at the end of the Gklet list in `config.json`: world clock, top memory, disks, battery bar, online status (ping), computer label (name and IP in big letters, handy on lab computers), countdown, now playing (Music) and an image (a weather card from wttr.in – any picture file or URL works). Remove the `//` in front of an entry's lines to enable it.
 
 ## Writing your own Gklets
 
