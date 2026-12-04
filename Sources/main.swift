@@ -592,7 +592,9 @@ final class Gklet {
             let w = self.window
             w.alphaValue = 0
             w.level = AppController.peekLevel
-            w.hasShadow = true
+            // a window shadow only looks good around a background box; on transparent
+            // Gklets macOS would trace every glyph and draw dark blobs around the text
+            w.hasShadow = parseColor(self.config.background, fallback: .clear).alphaComponent > 0.05
             w.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.32
