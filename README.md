@@ -52,6 +52,7 @@ The file is **JSON with comments (JSON5)**: `//` and `/* */` comments and traili
 | `width`, `height` | Size in points | required |
 | `screen` | Display index (0 = main display) | 0 |
 | `onClick` | Shell command run on click, e.g. `open -b com.apple.iCal` (Calendar) or `open -a Terminal`. Without `onClick`, Gklets are click-through. | – |
+| `aboveIcons` | `true` = this Gklet sits above the desktop icons, so clicks reach it directly. Overrides the global setting. | global value |
 | `font` | `mono`, `system` or a font name | `mono` |
 | `fontSize`, `fontWeight` | e.g. 14, `thin`/`light`/`bold` | 13, `regular` |
 | `color`, `background` | `#RRGGBB` or `#RRGGBBAA` | white / transparent |
@@ -67,6 +68,7 @@ Global settings:
 | `peekSeconds` | How long the Gklets stay in front after a tap or click | 2 |
 | `peekVeil` | Strength of the frosted background while peeking: `0` = none, `1` = full blur | 0.5 |
 | `peekColor` | Tint of that background, `#RRGGBB` or `#RRGGBBAA` (AA = opacity), e.g. `#1E3A8A55` for a blue tint | `#00000033` |
+| `aboveIcons` | Where Gklets rest: `false` = behind the desktop icons (you can drop icons on them; click actions work while peeking), `true` = above the icons (directly clickable, but they cover icons) | `false` |
 
 ## Bundled scripts
 On first launch, Gklets copies its example scripts to `~/.config/gklets/scripts/` (existing files are never overwritten):

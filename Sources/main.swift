@@ -22,6 +22,7 @@ struct GkletConfig: Codable {
     var screen: Int?           // 0 = main display
     var anchor: String?        // topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
     var onClick: String?       // shell command run on click, e.g. "open -b com.apple.iCal"
+    var aboveIcons: Bool?      // true = above the desktop icons (directly clickable), overrides the global setting
     var font: String?          // font name, "system" or "mono" (default)
     var fontSize: Double?
     var fontWeight: String?    // ultralight, thin, light, regular, medium, semibold, bold, heavy
@@ -40,6 +41,7 @@ struct AppConfig: Codable {
     var peekHotkey: String?    // global shortcut to show all Gklets, e.g. "ctrl+opt+cmd+n" ("" = off)
     var peekSeconds: Double?   // how long they stay in front, default 2
     var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
+    var aboveIcons: Bool?      // default for all Gklets: false = behind the desktop icons (default), true = above
     var peekColor: String?     // tint of that background, "#RRGGBB" or "#RRGGBBAA", default "#00000033"
 }
 
@@ -405,7 +407,14 @@ final class Gklet {
     private var output = "…"
     weak var controller: AppController?
 
-    static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+    /// Resting levels: just behind the Finder's desktop icons (above the wallpaper), or just above them.
+    /// Behind the icons, the Finder's desktop receives all clicks – click actions then work while peeking.
+    static let behindIconsLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
+    static let aboveIconsLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
+    var restingLevel: NSWindow.Level {
+        (config.aboveIcons ?? controller?.appConfig.aboveIcons ?? false) ? Gklet.aboveIconsLevel : Gklet.behindIconsLevel
+    }
 
     init(config: GkletConfig, index: Int, controller: AppController) {
         self.config = config
@@ -415,7 +424,7 @@ final class Gklet {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.level = Gklet.desktopLevel
+        window.level = restingLevel
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         window.ignoresMouseEvents = true
         window.isReleasedWhenClosed = false
@@ -612,7 +621,7 @@ final class Gklet {
             MainActor.assumeIsolated {
                 guard let self, self.controller?.peekActive != true else { return }
                 w.hasShadow = false
-                w.level = w.editing ? .floating : Gklet.desktopLevel
+                w.level = w.editing ? .floating : self.restingLevel
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.25
                     w.animator().alphaValue = 1
@@ -646,7 +655,7 @@ final class Gklet {
         overlay.editing = on
         window.ignoresMouseEvents = !on && !hasClickAction
         overlay.clickable = hasClickAction
-        window.level = on ? .floating : Gklet.desktopLevel
+        window.level = on ? .floating : restingLevel
         window.orderFrontRegardless()
     }
 

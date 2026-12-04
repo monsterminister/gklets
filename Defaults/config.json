@@ -12,6 +12,7 @@
 //    interval        seconds between refreshes, 0 = run once        (default 10)
 //    timeout         seconds before a command is stopped            (default 10)
 //    onClick         command run on click, e.g. "open -b com.apple.iCal"
+//    aboveIcons      true = above the desktop icons, so clicks reach it directly (overrides the global setting)
 //    anchor          topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
 //    x, y            distance from the anchor edges in points (center: offset from the middle)
 //    width, height   size in points
@@ -36,6 +37,7 @@
   "peekSeconds": 2,   // how long they stay in front after a tap or click
   "peekVeil": 0.5,   // frosted background while peeking: 0 = none … 1 = full
   "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
+  "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
   "gklets": [
     {
       "name": "Uhr",
