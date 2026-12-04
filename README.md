@@ -101,3 +101,6 @@ These post the distributed notifications `at.local.gklets.toggleEdit`, `at.local
 ## Development
 - `GKLETS_CONFIG_DIR=/some/empty/dir ~/Applications/Gklets.app/Contents/MacOS/Gklets` runs a separate instance against another config folder – handy for testing a fresh install.
 - Documentation, code comments and script comments are maintained in English.
+
+## License
+MIT – see [LICENSE](LICENSE).
