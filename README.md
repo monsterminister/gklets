@@ -8,9 +8,11 @@ Remember GeekTool and its *geeklets*? Gklets brings the idea back for current ma
 
 If you can write it in the Terminal, you can put it on your desktop.
 
-![A desktop with many Gklets: clock and weather, calendar, world clock, disks, top memory, system info, online status and battery](docs/screenshot.jpg)
+![Gklets on a desktop: clock and weather, calendar and system info](docs/desktop.jpg)
 
 ### Your desktop, your layout
+
+![Many Gklets: clock and weather, calendar, world clock, disks, top memory, system info, online status and battery](docs/screenshot.jpg)
 
 | Just the essentials | Arranged your way |
 |---|---|
