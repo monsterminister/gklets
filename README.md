@@ -58,8 +58,7 @@ cd gklets
 2. **Click the menu bar icon** (a little window with `>_`) to bring all Gklets to the front for two seconds.
 3. **Right-click the icon** for the menu:
    - **Edit Mode** – move and resize Gklets, choose positions in the *Gklet Position* panel, and add new Gklets with **New Gklet …**
-   - **Edit config.json …** – everything else; changes apply within 2 seconds
-   - **Launch at Login**
+   - **Settings …** – launch at login, open `config.json` (everything else is set there; changes apply within 2 seconds) and the config folder, plus version and credits
 4. Open `~/.config/gklets/config.json`: the top of the file explains every field, and at the end of the list you find more example Gklets to switch on.
 
 ## Usage
@@ -74,17 +73,19 @@ They fade in front of your frosted windows – or, if you prefer, your desktop p
 ### Edit mode
 ![Edit mode with the Gklet Position panel](docs/edit-mode.jpg)
 
-Right-click the menu bar icon → **Edit Mode**. Drag Gklets with the mouse and resize them at the bottom-right corner; positions are saved automatically. In the **Gklet Position** panel, click a Gklet (orange frame) and then
+Right-click the menu bar icon → **Edit Mode**. The Gklets come to the front in front of the same background as when peeking. Drag Gklets with the mouse and resize them at the bottom-right corner; positions are saved automatically. In the **Gklet Position** panel, click a Gklet (orange frame) and then
 - pick one of **9 positions** (left/center/right × top/middle/bottom) – the Gklet stays in that corner on every screen size,
 - pick the **text alignment** (left, center, right),
 - tick **Directly clickable** to keep a Gklet with a click action above the desktop icons, so a click reaches it directly (otherwise click actions work while peeking).
 
-**New Gklet …** in the panel asks for a name, a command and an interval – try the command right in the dialog – and adds the new Gklet sized to its output, ready to be placed.
+**New Gklet …** in the panel asks for a name, a command and an interval – try the command right in the dialog – and adds the new Gklet sized to its output, ready to be placed. **Edit config.json …** leaves edit mode and opens the file. Clicking the background deselects the current Gklet.
 
 When you drag a Gklet, its anchor is set to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, the Gklet shows up on the main screen.
 
 ### Menu
-Right-click (or ⌃-click / ⌥-click) the menu bar icon: show all Gklets, edit mode, refresh (reloads `config.json` and runs every Gklet again), turn single Gklets on or off, edit `config.json`, open the config folder, launch at login, quit. Hover over the icon to see the peek shortcut.
+Right-click (or ⌃-click / ⌥-click) the menu bar icon: show all Gklets, edit mode, refresh (reloads `config.json` and runs every Gklet again), turn single Gklets on or off, **Settings …**, quit. Hover over the icon to see the peek shortcut.
+
+The **Settings** window holds *Launch at Login*, buttons to edit `config.json` and to open the config folder, and the version, license and credits.
 
 ## Configuration: `~/.config/gklets/config.json`
 
@@ -162,8 +163,9 @@ swift Tools/gklets-ctl.swift edit     # toggle edit mode
 swift Tools/gklets-ctl.swift reload   # reload configuration
 swift Tools/gklets-ctl.swift peek     # show all Gklets
 swift Tools/gklets-ctl.swift new      # open the "New Gklet" dialog
+swift Tools/gklets-ctl.swift settings # open the Settings window
 ```
-These post the distributed notifications `at.local.gklets.toggleEdit`, `at.local.gklets.reload`, `at.local.gklets.peek` and `at.local.gklets.new`, so you can also trigger them from Shortcuts or your own keyboard shortcuts.
+These post the distributed notifications `at.local.gklets.toggleEdit`, `at.local.gklets.reload`, `at.local.gklets.peek`, `at.local.gklets.new` and `at.local.gklets.settings`, so you can also trigger them from Shortcuts or your own keyboard shortcuts.
 
 ## Languages
 

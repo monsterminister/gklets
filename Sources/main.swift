@@ -681,7 +681,7 @@ final class Gklet {
             MainActor.assumeIsolated {
                 guard let self, self.controller?.peekActive != true else { return }
                 w.hasShadow = false
-                w.level = w.editing ? .floating : self.restingLevel
+                w.level = w.editing ? AppController.peekLevel : self.restingLevel
                 NSAnimationContext.runAnimationGroup { ctx in
                     ctx.duration = 0.25
                     w.animator().alphaValue = 1
@@ -715,7 +715,7 @@ final class Gklet {
         overlay.editing = on
         window.ignoresMouseEvents = !on && !hasClickAction
         overlay.clickable = hasClickAction
-        window.level = on ? .floating : restingLevel
+        window.level = on ? AppController.peekLevel : restingLevel
         window.orderFrontRegardless()
     }
 
@@ -751,6 +751,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     var onAboveIcons: ((Bool) -> Void)?
     var onDone: (() -> Void)?
     var onNew: (() -> Void)?
+    var onEditConfig: (() -> Void)?
     private var anchorButtons: [NSButton] = []
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
@@ -764,7 +765,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
                    backing: .buffered, defer: false)
         title = L("Gklet Position")
         isFloatingPanel = true
-        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        level = AppController.panelLevel
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
         isReleasedWhenClosed = false
@@ -829,7 +830,12 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         let done = NSButton(title: L("Done"), target: self, action: #selector(doneClicked))
         done.bezelStyle = .rounded
         done.keyEquivalent = "\r"
-        done.frame = NSRect(x: W - 92, y: hint.frame.maxY + 10, width: 80, height: 26)
+        let edit = NSButton(title: L("Edit config.json …"), target: self, action: #selector(editConfigClicked))
+        edit.bezelStyle = .rounded
+        edit.frame = NSRect(x: 12, y: hint.frame.maxY + 10, width: W - 24, height: 26)
+        v.addSubview(edit)
+
+        done.frame = NSRect(x: W - 92, y: edit.frame.maxY + 6, width: 80, height: 26)
         v.addSubview(done)
 
         let new = NSButton(title: L("New Gklet …"), target: self, action: #selector(newClicked))
@@ -887,6 +893,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     @objc private func clickableChanged(_ sender: NSButton) { onAboveIcons?(sender.state == .on) }
     @objc private func doneClicked() { onDone?() }
     @objc private func newClicked() { onNew?() }
+    @objc private func editConfigClicked() { onEditConfig?() }
     func windowWillClose(_ notification: Notification) { onDone?() }
 }
 
@@ -1076,6 +1083,7 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
     var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
 
     func run() -> Bool {
+        level = AppController.dialogLevel   // in front of the edit-mode background
         makeKeyAndOrderFront(nil)
         makeFirstResponder(nameField)
         NSApp.runModal(for: self)
@@ -1282,6 +1290,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var gklets: [Gklet] = []
     var editing = false
     var selected: Gklet?
+    lazy var settingsWindow: SettingsWindow = {
+        let w = SettingsWindow()
+        w.onEditConfig = { [weak self] in self?.editConfig() }
+        w.onRevealConfig = { [weak self] in self?.revealConfig() }
+        w.onToggleLogin = { [weak self] in self?.toggleLogin() }
+        return w
+    }()
+
+    var launchesAtLogin: Bool { FileManager.default.fileExists(atPath: Paths.launchAgent.path) }
+
+    @objc func openSettings() {
+        settingsWindow.refresh(loginEnabled: launchesAtLogin)
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow.makeKeyAndOrderFront(nil)
+    }
+
     lazy var panel: PositionPanel = {
         let p = PositionPanel()
         p.onAnchor = { [weak self] a in self?.chooseAnchor(a) }
@@ -1289,6 +1313,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         p.onAboveIcons = { [weak self] on in self?.chooseAboveIcons(on) }
         p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
         p.onNew = { [weak self] in self?.newGklet() }
+        // config changes are not picked up while editing, and the editor would sit behind
+        // the edit-mode background – so leave edit mode first
+        p.onEditConfig = { [weak self] in
+            if self?.editing == true { self?.toggleEditing() }
+            self?.editConfig()
+        }
         return p
     }()
     var lastModDate: Date?
@@ -1297,7 +1327,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // Peek state
     static let veilLevel = NSWindow.Level(rawValue: 20)   // above normal and floating windows, below the menu bar
-    static let peekLevel = NSWindow.Level(rawValue: 21)
+    static let peekLevel = NSWindow.Level(rawValue: 21)      // Gklets while peeking and in edit mode
+    static let panelLevel = NSWindow.Level(rawValue: 22)     // position panel in edit mode
+    static let dialogLevel = NSWindow.Level(rawValue: 23)    // dialogs opened from edit mode, alerts
     var peekActive = false
     var peekTimer: Timer?
     var veils: [PeekVeil] = []
@@ -1345,6 +1377,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dnc.addObserver(forName: Notification.Name("at.local.gklets.new"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.newGklet() }
+        }
+        dnc.addObserver(forName: Notification.Name("at.local.gklets.settings"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openSettings() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -1638,11 +1673,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(mi)
         }
         menu.addItem(.separator())
-        menu.addItem(item(L("Edit config.json …"), #selector(editConfig), ""))
-        menu.addItem(item(L("Config Folder"), #selector(revealConfig), ""))
-        let login = item(L("Launch at Login"), #selector(toggleLogin), "")
-        login.state = FileManager.default.fileExists(atPath: Paths.launchAgent.path) ? .on : .off
-        menu.addItem(login)
+        menu.addItem(item(L("Settings …"), #selector(openSettings), ""))
         menu.addItem(.separator())
         menu.addItem(item(L("Quit Gklets"), #selector(quit), ""))
     }
@@ -1659,12 +1690,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gklets.forEach { $0.setEditing(editing) }
         if editing {
             NSApp.activate(ignoringOtherApps: true)
+            showVeils { [weak self] in   // clicking the background deselects
+                self?.selected?.setSelected(false)
+                self?.selected = nil
+                self?.panel.show(for: nil)
+            }
             panel.show(for: nil)
             panel.orderFrontRegardless()
         } else {
             selected?.setSelected(false)
             selected = nil
             panel.orderOut(nil)
+            hideVeils()
         }
     }
 
@@ -1696,15 +1733,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Launch at login via LaunchAgent: starts at login and restarts automatically after a crash.
     @objc func toggleLogin() {
         let fm = FileManager.default
-        let label = "at.local.gklets"
-        let uid = getuid()
+        defer { settingsWindow.refresh(loginEnabled: launchesAtLogin) }
         if fm.fileExists(atPath: Paths.launchAgent.path) {
             try? fm.removeItem(at: Paths.launchAgent)
             return  // the running instance stays active until it quits
         }
         let exe = Bundle.main.executablePath ?? ""
         let plist: [String: Any] = [
-            "Label": label,
+            "Label": "at.local.gklets",
             "ProgramArguments": [exe],
             "RunAtLoad": true,
             "KeepAlive": ["SuccessfulExit": false],
@@ -1715,7 +1751,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try fm.createDirectory(at: Paths.launchAgent.deletingLastPathComponent(), withIntermediateDirectories: true)
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             try data.write(to: Paths.launchAgent)
-            _ = uid
         } catch {
             alert(L("Launch at Login"), String(format: L("The LaunchAgent could not be created: %@"), error.localizedDescription))
         }
@@ -1800,20 +1835,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !peekActive {
             peekActive = true
             statusItem.button?.image = menuBarIcon(filled: true)
-            let tint = parseColor(appConfig.peekColor, fallback: NSColor.black.withAlphaComponent(0.2))
-            let usesPicture = (appConfig.peekBackground ?? "windows").lowercased() != "windows"
-            veils = (peekVeil > 0 || usesPicture) ? NSScreen.screens.map { screen in
-                PeekVeil(screen: screen, tint: tint, picture: peekPicture(for: screen)) { [weak self] in self?.endPeek() }
-            } : []
-            // a picture covers the windows completely; frosted glass uses peekVeil as its strength
-            let veilAlpha = usesPicture ? 1 : CGFloat(peekVeil)
-            for v in veils {
-                v.orderFrontRegardless()
-                NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.3
-                    v.animator().alphaValue = veilAlpha
-                }
-            }
+            showVeils { [weak self] in self?.endPeek() }
             for (i, n) in gklets.enumerated() { n.beginPeek(delay: Double(i) * 0.035) }
         }
         if !hold { schedulePeekEnd() }
@@ -1853,6 +1875,30 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image = menuBarIcon(filled: false)
         peekTimer?.invalidate()
         peekTimer = nil
+        hideVeils()
+        gklets.forEach { $0.endPeek() }
+    }
+
+    /// The background behind the Gklets while peeking and in edit mode (see peekBackground).
+    func showVeils(onClick: @escaping () -> Void) {
+        hideVeils()
+        let tint = parseColor(appConfig.peekColor, fallback: NSColor.black.withAlphaComponent(0.2))
+        let usesPicture = (appConfig.peekBackground ?? "windows").lowercased() != "windows"
+        veils = (peekVeil > 0 || usesPicture) ? NSScreen.screens.map { screen in
+            PeekVeil(screen: screen, tint: tint, picture: peekPicture(for: screen), onClick: onClick)
+        } : []
+        // a picture covers the windows completely; frosted glass uses peekVeil as its strength
+        let veilAlpha = usesPicture ? 1 : CGFloat(peekVeil)
+        for v in veils {
+            v.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.3
+                v.animator().alphaValue = veilAlpha
+            }
+        }
+    }
+
+    func hideVeils() {
         let old = veils
         veils = []
         for v in old {
@@ -1861,7 +1907,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 v.animator().alphaValue = 0
             }, completionHandler: { v.orderOut(nil) })
         }
-        gklets.forEach { $0.endPeek() }
     }
 
     /// Tap: show for peekSeconds. Hold: show while held. Tap again while shown: hide.
@@ -1921,6 +1966,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         a.messageText = title
         a.informativeText = text
         a.alertStyle = .warning
+        a.window.level = AppController.dialogLevel
         a.runModal()
     }
 }
