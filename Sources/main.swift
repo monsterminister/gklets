@@ -752,6 +752,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     var onDone: (() -> Void)?
     var onNew: (() -> Void)?
     var onEditConfig: (() -> Void)?
+    var onRefresh: (() -> Void)?
     private var anchorButtons: [NSButton] = []
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
@@ -819,7 +820,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         v.addSubview(alignControl)
 
         let hint = NSTextField(wrappingLabelWithString:
-            L("Click a Gklet, then choose a position. Drag to fine-tune."))
+            L("Click a Gklet, then choose a position. Drag to fine-tune. Esc ends edit mode."))
         hint.font = .systemFont(ofSize: 10.5)
         hint.textColor = .secondaryLabelColor
         // compute the height from the text so nothing gets cut off
@@ -830,19 +831,25 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         let done = NSButton(title: L("Done"), target: self, action: #selector(doneClicked))
         done.bezelStyle = .rounded
         done.keyEquivalent = "\r"
-        let edit = NSButton(title: L("Edit config.json …"), target: self, action: #selector(editConfigClicked))
-        edit.bezelStyle = .rounded
-        edit.frame = NSRect(x: 12, y: hint.frame.maxY + 10, width: W - 24, height: 26)
-        v.addSubview(edit)
-
-        done.frame = NSRect(x: W - 92, y: edit.frame.maxY + 6, width: 80, height: 26)
-        v.addSubview(done)
-
+        // buttons: New Gklet | Refresh, then Edit config.json, then Done
+        let half = (W - 24 - 6) / 2
         let new = NSButton(title: L("New Gklet …"), target: self, action: #selector(newClicked))
         new.bezelStyle = .rounded
-        new.sizeToFit()
-        new.frame = NSRect(x: 12, y: done.frame.minY, width: max(new.frame.width, 90), height: 26)
+        new.frame = NSRect(x: 12, y: hint.frame.maxY + 10, width: half, height: 26)
         v.addSubview(new)
+        let refresh = NSButton(title: L("Refresh"), target: self, action: #selector(refreshClicked))
+        refresh.bezelStyle = .rounded
+        refresh.toolTip = L("Reloads config.json and runs every Gklet again")
+        refresh.frame = NSRect(x: 12 + half + 6, y: new.frame.minY, width: half, height: 26)
+        v.addSubview(refresh)
+
+        let edit = NSButton(title: L("Edit config.json …"), target: self, action: #selector(editConfigClicked))
+        edit.bezelStyle = .rounded
+        edit.frame = NSRect(x: 12, y: new.frame.maxY + 6, width: W - 24, height: 26)
+        v.addSubview(edit)
+
+        done.frame = NSRect(x: W - 92, y: edit.frame.maxY + 10, width: 80, height: 26)
+        v.addSubview(done)
         let contentH = done.frame.maxY + 12
 
         setFrameAutosaveName("GkletPositionPanel")
@@ -894,6 +901,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     @objc private func doneClicked() { onDone?() }
     @objc private func newClicked() { onNew?() }
     @objc private func editConfigClicked() { onEditConfig?() }
+    @objc private func refreshClicked() { onRefresh?() }
     func windowWillClose(_ notification: Notification) { onDone?() }
 }
 
@@ -1313,6 +1321,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         p.onAboveIcons = { [weak self] on in self?.chooseAboveIcons(on) }
         p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
         p.onNew = { [weak self] in self?.newGklet() }
+        p.onRefresh = { [weak self] in self?.reload() }
         // config changes are not picked up while editing, and the editor would sit behind
         // the edit-mode background – so leave edit mode first
         p.onEditConfig = { [weak self] in
@@ -1363,6 +1372,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.gklets.forEach { $0.refresh() } }
+        }
+        // Esc leaves edit mode (but not while a dialog such as "New Gklet" is open)
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == UInt16(kVK_Escape) else { return event }
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let self, self.editing, NSApp.modalWindow == nil else { return false }
+                self.toggleEditing()
+                return true
+            }
+            return handled ? nil : event
         }
         // remote control (e.g. from Shortcuts/Terminal): toggle edit mode or reload
         let dnc = DistributedNotificationCenter.default()
@@ -1653,13 +1672,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        // kept slim on purpose: no key-equivalent column (the peek shortcut is in the icon's tooltip)
-        menu.addItem(item(L("Show All Gklets"), #selector(peekNow), ""))
-        menu.addItem(.separator())
+        // kept minimal on purpose: peek = click on the icon or the shortcut (see tooltip);
+        // refresh, new Gklet and editing config.json live in the edit-mode panel
         let edit = item(editing ? L("Stop Editing") : L("Edit Mode"), #selector(toggleEditing), "")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
-        menu.addItem(item(L("Refresh"), #selector(reload), ""))   // reloads config.json and re-runs every Gklet
         menu.addItem(.separator())
 
         let header = NSMenuItem(title: "Gklets", action: nil, keyEquivalent: "")

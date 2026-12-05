@@ -18,7 +18,7 @@
 "Align left" = "Linksbündig";
 "Center text" = "Zentriert";
 "Align right" = "Rechtsbündig";
-"Click a Gklet, then choose a position. Drag to fine-tune." = "Gklet anklicken, dann Position wählen. Feinjustieren durch Ziehen.";
+"Click a Gklet, then choose a position. Drag to fine-tune. Esc ends edit mode." = "Gklet anklicken, dann Position wählen. Feinjustieren durch Ziehen. Esc beendet den Bearbeitungsmodus.";
 "No Gklet selected" = "Kein Gklet ausgewählt";
 "Sits above the desktop icons so clicks reach it directly. Otherwise it is clickable only while peeking." = "Liegt über den Desktop-Symbolen, damit Klicks direkt ankommen. Sonst nur im Peek anklickbar.";
 "This Gklet has no click action (onClick in config.json)." = "Dieses Gklet hat keine Klick-Aktion (onClick in config.json).";
@@ -46,7 +46,6 @@
 "Wrong type at %@: %@" = "Falscher Typ bei %@: %@";
 "Click: show all Gklets · Right-click: menu" = "Klick: alle Gklets zeigen · Rechtsklick: Menü";
 "Click or %@: show all Gklets · Right-click: menu" = "Klick oder %@: alle Gklets zeigen · Rechtsklick: Menü";
-"Show All Gklets" = "Alle Gklets zeigen";
 "New Gklet …" = "Neues Gklet …";
 "Refresh" = "Aktualisieren";
 "Edit config.json …" = "config.json bearbeiten …";
@@ -68,3 +67,4 @@
 "Version %@ – shell output on your Mac desktop" = "Version %@ – Shell-Ausgaben auf dem Mac-Schreibtisch";
 "© 2026 Martin Schenk · MIT License" = "© 2026 Martin Schenk · MIT-Lizenz";
 "Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool · developed with Claude Code" = "Danke: Wetterdaten von wttr.in · Erdbild: NOAA/NESDIS (gemeinfrei) · inspiriert von GeekTool · entwickelt mit Claude Code";
+"Reloads config.json and runs every Gklet again" = "Lädt config.json neu und lässt alle Gklets neu laufen";
