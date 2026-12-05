@@ -78,12 +78,12 @@ Right-click the menu bar icon → **Edit Mode**. The Gklets come to the front in
 - pick the **text alignment** (left, center, right),
 - tick **Directly clickable** to keep a Gklet with a click action above the desktop icons, so a click reaches it directly (otherwise click actions work while peeking).
 
-**New Gklet …** in the panel asks for a name, a command and an interval – try the command right in the dialog – and adds the new Gklet sized to its output, ready to be placed. **Refresh** reloads `config.json` and runs every Gklet again. **Edit config.json …** leaves edit mode and opens the file. Clicking the background deselects the current Gklet; **Esc** or **Done** ends edit mode.
+**New Gklet …** in the panel asks for a name, a command and an interval – try the command right in the dialog – and adds the new Gklet sized to its output, ready to be placed. **Reload Gklets** reloads `config.json` and runs every Gklet again. **Edit config.json …** leaves edit mode and opens the file. Clicking the background deselects the current Gklet; **Esc** or **Done** ends edit mode.
 
 When you drag a Gklet, its anchor is set to the third of the screen it lands in. Drag it to another display and it remembers that display; if the display is disconnected, the Gklet shows up on the main screen.
 
 ### Menu
-Right-click (or ⌃-click / ⌥-click) the menu bar icon: edit mode, turn single Gklets on or off, **Settings …**, quit. That's all – peeking is a left-click on the icon (or the shortcut shown in its tooltip), and new Gklets, refresh and editing `config.json` live in the edit-mode panel.
+Right-click (or ⌃-click / ⌥-click) the menu bar icon: edit mode, turn single Gklets on or off, **Settings …**, quit. That's all – peeking is a left-click on the icon (or the shortcut shown in its tooltip), and new Gklets, reloading and editing `config.json` live in the edit-mode panel.
 
 The **Settings** window holds *Launch at Login*, buttons to edit `config.json` and to open the config folder, and the version, license and credits.
 

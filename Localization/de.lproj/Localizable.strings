@@ -47,7 +47,7 @@
 "Click: show all Gklets · Right-click: menu" = "Klick: alle Gklets zeigen · Rechtsklick: Menü";
 "Click or %@: show all Gklets · Right-click: menu" = "Klick oder %@: alle Gklets zeigen · Rechtsklick: Menü";
 "New Gklet …" = "Neues Gklet …";
-"Refresh" = "Aktualisieren";
+"Reload Gklets" = "Gklets neu laden";
 "Edit config.json …" = "config.json bearbeiten …";
 "Config Folder" = "Konfigurationsordner";
 "Launch at Login" = "Beim Anmelden starten";

@@ -831,21 +831,20 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         let done = NSButton(title: L("Done"), target: self, action: #selector(doneClicked))
         done.bezelStyle = .rounded
         done.keyEquivalent = "\r"
-        // buttons: New Gklet | Refresh, then Edit config.json, then Done
-        let half = (W - 24 - 6) / 2
+        // buttons, one per row: New Gklet, Reload Gklets, Edit config.json – then Done
         let new = NSButton(title: L("New Gklet …"), target: self, action: #selector(newClicked))
         new.bezelStyle = .rounded
-        new.frame = NSRect(x: 12, y: hint.frame.maxY + 10, width: half, height: 26)
+        new.frame = NSRect(x: 12, y: hint.frame.maxY + 10, width: W - 24, height: 26)
         v.addSubview(new)
-        let refresh = NSButton(title: L("Refresh"), target: self, action: #selector(refreshClicked))
-        refresh.bezelStyle = .rounded
-        refresh.toolTip = L("Reloads config.json and runs every Gklet again")
-        refresh.frame = NSRect(x: 12 + half + 6, y: new.frame.minY, width: half, height: 26)
-        v.addSubview(refresh)
+        let reload = NSButton(title: L("Reload Gklets"), target: self, action: #selector(refreshClicked))
+        reload.bezelStyle = .rounded
+        reload.toolTip = L("Reloads config.json and runs every Gklet again")
+        reload.frame = NSRect(x: 12, y: new.frame.maxY + 6, width: W - 24, height: 26)
+        v.addSubview(reload)
 
         let edit = NSButton(title: L("Edit config.json …"), target: self, action: #selector(editConfigClicked))
         edit.bezelStyle = .rounded
-        edit.frame = NSRect(x: 12, y: new.frame.maxY + 6, width: W - 24, height: 26)
+        edit.frame = NSRect(x: 12, y: reload.frame.maxY + 6, width: W - 24, height: 26)
         v.addSubview(edit)
 
         done.frame = NSRect(x: W - 92, y: edit.frame.maxY + 10, width: 80, height: 26)
