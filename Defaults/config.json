@@ -1,71 +1,148 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  Gklets configuration – changes are applied automatically within 2 seconds.
-//  This file is JSON with comments (JSON5): // comments and trailing commas are fine.
-//  Gklets keeps your comments when it saves positions from edit mode.
+// ═════════════════════════════════════════════════════════════════════════════
+//  Gklets configuration
+// ═════════════════════════════════════════════════════════════════════════════
 //
-//  Gklet fields (only x, y, width and height are required)
-//    name            name shown in the menu
-//    type            "shell" (default) or "image"
-//    enabled         false = hidden (also toggled from the menu)
-//    command         shell command whose output is shown (ANSI colors work)
-//    path            image file or URL, for type "image" (web images are reloaded at each interval)
-//    interval        seconds between refreshes, 0 = run once        (default 10)
-//    timeout         seconds before a command is stopped            (default 10)
-//    onClick         command run on click, e.g. "open -b com.apple.iCal"
-//    aboveIcons      true = above the desktop icons, so clicks reach it directly (overrides the global setting)
-//    anchor          topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
-//    x, y            distance from the anchor edges in points (center: offset from the middle)
-//    width, height   size in points
-//    screen          display index, 0 = main display
-//    font            "mono" (default), "system" or a font name such as "Menlo"
-//    fontSize        e.g. 13
-//    fontWeight      "ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy"
-//    color           text color "#RRGGBB" or "#RRGGBBAA" (AA = opacity)  (default white)
-//    background      background color, same format                     (default transparent)
-//    align           text alignment: "left", "center", "right"
-//    shadow          true = soft text shadow
-//    cornerRadius    rounded corners in points
-//    padding         inner margin in points
-//    lineStyles      a style per output line, e.g. [{ "fontSize": 96 }, { "fontSize": 22, "color": "#FFFFFFCC" }]
-//                    – each may set font, fontSize, fontWeight, color, spaceBefore (points); the last style repeats
+//  This file controls everything Gklets shows on your desktop. It has two parts:
 //
-//  Tip: position, size, anchor and alignment are easiest to set in edit mode
-//  (right-click the menu bar icon → "Edit Mode" / "Bearbeitungsmodus").
-// ─────────────────────────────────────────────────────────────────────────────
+//    1. Settings  how Gklets behaves: the shell for commands, the peek, and
+//                 whether Gklets sit in front of or behind the desktop icons
+//    2. Gklets    the widgets themselves – one entry per Gklet, plus examples
+//
+//  Good to know
+//  • Changes are applied automatically about 2 seconds after you save.
+//  • The format is JSON with comments (JSON5): everything after "//" is a
+//    comment, and a comma after the last item of a list is fine.
+//  • Gklets writes to this file itself when you move a Gklet in edit mode or
+//    switch one on or off in the menu. It only changes the values concerned –
+//    your comments and formatting stay as they are.
+//  • If the file contains a mistake, Gklets shows an error message and keeps
+//    running with the last working configuration.
+//
+//  Menu: right-click the Gklets icon (a little window with ">_") in the menu bar.
+//  Peek: click the icon, or press the shortcut set below, to bring all Gklets
+//        to the front for a moment.
+//
 {
-  "shell": "/bin/zsh",   // shell that runs the commands
-  "path": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",   // PATH for all commands (Homebrew included)
-  "peekHotkey": "ctrl+opt+cmd+space",   // shortcut to show all Gklets: ctrl/opt/cmd/shift + a–z, 0–9, space, f1–f12; "" = off
-  "peekSeconds": 2,   // how long they stay in front after a tap or click
-  "peekVeil": 0.5,   // frosted background while peeking: 0 = none … 1 = full
-  "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
-  "peekBackground": "windows",   // behind the Gklets while peeking: "windows" = frosted windows, "wallpaper" = desktop picture, or a picture path like "~/Pictures/peek.jpg"
-  "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
+  // ───────────────────────────────────────────────────────────────────────────
+  //  1. Settings
+  // ───────────────────────────────────────────────────────────────────────────
+
+  // ── Commands ──
+
+  // The shell that runs the commands of all Gklets. zsh is the macOS default.
+  "shell": "/bin/zsh",
+
+  // Where commands are looked up (the PATH). It includes Homebrew, so tools you
+  // installed with "brew install" work in Gklets, too.
+  "path": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+
+  // ── Peek: bring all Gklets to the front for a moment ──
+
+  // Global keyboard shortcut. Tap it: the Gklets show for peekSeconds. Hold it:
+  // they stay as long as you hold it. Tap again: they hide right away.
+  // Modifiers: ctrl, opt, cmd, shift – keys: a–z, 0–9, space, f1–f12 (positions
+  // on a US keyboard). "" turns the shortcut off; clicking the icon still works.
+  "peekHotkey": "ctrl+opt+cmd+space",
+
+  // How many seconds the Gklets stay in front after a tap or a click.
+  "peekSeconds": 2,
+
+  // What you see behind the Gklets while peeking:
+  //   "windows"              your open windows, frosted (strength: peekVeil)
+  //   "wallpaper"            your desktop picture
+  //   "~/Pictures/peek.jpg"  any picture – the path to a PNG or JPEG file
+  "peekBackground": "windows",
+
+  // Strength of the frosted glass for "windows": 0 = clear … 1 = fully frosted.
+  "peekVeil": 0.5,
+
+  // Tint laid over the background, as "#RRGGBB" or "#RRGGBBAA" (AA = opacity,
+  // 00–FF). "#00000033" darkens slightly, "#1E3A8A55" tints blue, "#00000000"
+  // means no tint.
+  "peekColor": "#00000033",
+
+  // ── Desktop ──
+
+  // Where the Gklets rest when you are not peeking:
+  //   false  behind the desktop icons – you can still drop files on your desktop;
+  //          click actions work while peeking
+  //   true   in front of the desktop icons – directly clickable, but they may
+  //          cover icons
+  // A single Gklet can override this with its own "aboveIcons" (in edit mode:
+  // tick "Directly clickable").
+  "aboveIcons": false,
+
+  // ───────────────────────────────────────────────────────────────────────────
+  //  2. Gklets
+  // ───────────────────────────────────────────────────────────────────────────
+  //
+  //  Each entry between { and } is one Gklet; entries are separated by commas.
+  //  Every entry starts with a "// ── Gklet: name – description" line.
+  //
+  //  Turn a Gklet off:  put "//" in front of all its lines, including the comma
+  //                     line above it (for the first entry: the one below it) –
+  //                     or set "enabled": false, or untick it in the menu.
+  //  Turn a Gklet on:   remove the "//" in front of its lines and of the comma
+  //                     line above it.
+  //
+  //  Add a new Gklet
+  //    Easiest: edit mode (right-click the menu bar icon → "Edit Mode") and click
+  //    "New Gklet …" in the panel. It asks for name, command and interval, tries
+  //    the command and writes the entry for you.
+  //    By hand:
+  //      1. Copy an entry, from its "// ── Gklet:" line down to its "}".
+  //      2. Paste it before the closing "]" at the end of the list, with a line
+  //         holding a comma "," between it and the entry above.
+  //      3. Change "name" and "command" – try the command in Terminal first.
+  //      4. Save. The Gklet appears within 2 seconds; place and size it with the
+  //         mouse in edit mode.
+  //    The smallest possible entry:
+  //      { "name": "uptime", "command": "uptime", "interval": 60,
+  //        "anchor": "center", "x": 0, "y": 0, "width": 420, "height": 30 }
+  //
+  //  Fields of a Gklet – only x, y, width and height are required
+  //
+  //  What it shows
+  //    name          name in the menu
+  //    type          "shell" (default): shows the output of "command"
+  //                  "image": shows the picture from "path"
+  //    command       shell command; its output is shown, ANSI colors work
+  //    path          picture file or web address (URL), for type "image"
+  //    interval      seconds between refreshes, 0 = only once         (default 10)
+  //                  – web pictures are fetched fresh each time
+  //    timeout       seconds before a slow command is stopped          (default 10)
+  //    enabled       false = switched off (also from the menu)
+  //
+  //  Where it sits – easiest to set with the mouse in edit mode
+  //    anchor        the screen point it sticks to: topLeft, top, topRight, left,
+  //                  center, right, bottomLeft, bottom, bottomRight
+  //    x, y          distance from the anchor's edges in points (for the middle:
+  //                  offset from the center); menu bar and Dock are left out
+  //    width, height size in points
+  //    screen        display number, 0 = main display
+  //    aboveIcons    true = in front of the desktop icons (see Settings)
+  //
+  //  How it looks
+  //    font          "mono" (default), "system" or a font name such as "Menlo"
+  //    fontSize      text size in points, e.g. 13
+  //    fontWeight    "ultralight", "thin", "light", "regular", "medium",
+  //                  "semibold", "bold", "heavy"
+  //    color         text color "#RRGGBB" or "#RRGGBBAA"              (default white)
+  //    background    background color, same format              (default transparent)
+  //    align         text alignment: "left", "center", "right"
+  //    shadow        true = soft shadow behind the text
+  //    cornerRadius  rounded corners in points (also clips pictures)
+  //    padding       inner margin in points
+  //    lineStyles    a style per output line, e.g.
+  //                  [{ "fontSize": 96 }, { "fontSize": 22, "color": "#FFFFFFCC" }]
+  //                  – each may set font, fontSize, fontWeight, color and
+  //                  spaceBefore (extra space above the line); the last repeats
+  //
+  //  What a click does
+  //    onClick       shell command run on click, e.g. "open -b com.apple.iCal"
+  //                  (Calendar) – without it, clicks go through to the desktop
+  //
   "gklets": [
-    // ── The Gklets ─────────────────────────────────────────────────────────────
-    //  Each entry between { and } is one Gklet; entries are separated by a comma.
-    //
-    //  Turn an entry off:  put "//" in front of all its lines, including the comma
-    //                      line above it (for the first entry: the one below it) –
-    //                      or set "enabled": false, or untick it in the menu.
-    //  Turn an entry on:   remove the "//" in front of its lines (and of the comma
-    //                      line above it).
-    //
-    //  Add a new Gklet directly in this file:
-    //    1. Copy an existing entry, from its "// ── Gklet:" line down to its "}".
-    //    2. Paste it at the end of the list, just before the closing "]", and put
-    //       a line with a comma "," between it and the entry above.
-    //    3. Change "name" and "command" – try the command in Terminal first.
-    //    4. Save. The new Gklet appears within 2 seconds; then place and size it
-    //       with the mouse in edit mode.
-    //  The smallest possible entry:
-    //    { "name": "uptime", "command": "uptime", "interval": 60,
-    //      "anchor": "center", "x": 0, "y": 0, "width": 420, "height": 30 }
-    //
-    //  Even easier: edit mode (right-click the menu bar icon) → "New Gklet …" in the
-    //  position panel ("Neues Gklet …"). It asks for name, command and interval and
-    //  writes the entry for you.
-    // ───────────────────────────────────────────────────────────────────────────
     // ── Gklet: clock & weather – time, date and weather (scripts clock.sh and weather.sh)
     {
       "name": "clock & weather",
@@ -142,6 +219,10 @@
       "cornerRadius": 10,
       "padding": 10
     }
+    // ─────────────────────────────────────────────────────────────────────────
+    //  More Gklets to try – remove the "//" in front of an entry's lines
+    //  (and of the comma line above it) to switch it on.
+    // ─────────────────────────────────────────────────────────────────────────
 	// ,
     // ── Gklet: world clock – the time in other cities (edit the list of cities)
     // {
