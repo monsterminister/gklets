@@ -69,7 +69,7 @@ Gklets live on the desktop, behind your windows. To glance at them:
 - **click the menu bar icon**, or
 - press **⌃⌥⌘Space** (configurable): tap it to show them for 2 seconds, hold it to keep them visible until you let go, tap again to hide them right away.
 
-They fade in front of a frosted, slightly tinted screen and go back afterwards. Clicking the background ends the peek early; Gklets with a click action are clickable while shown.
+They fade in front of your frosted windows – or, if you prefer, your desktop picture or any picture you choose (`peekBackground`) – and go back afterwards. Clicking the background ends the peek early; Gklets with a click action are clickable while shown.
 
 ### Edit mode
 ![Edit mode with the Gklet Position panel](docs/edit-mode.jpg)
@@ -128,6 +128,7 @@ The smallest possible Gklet:
 | `peekSeconds` | How long the Gklets stay in front after a tap or click | 2 |
 | `peekVeil` | Strength of the frosted background while peeking: `0` = none, `1` = full blur | 0.5 |
 | `peekColor` | Tint of that background, `#RRGGBB` or `#RRGGBBAA` (AA = opacity), e.g. `#1E3A8A55` for a blue tint | `#00000033` |
+| `peekBackground` | What you see behind the Gklets while peeking: `windows` = your windows, frosted (strength `peekVeil`); `wallpaper` = the desktop picture; or a path to a picture, e.g. `~/Pictures/peek.jpg`. `peekColor` tints all of them. If your wallpaper is a moving (Aerial) one or changes automatically, macOS may only report a still or default picture – then use a picture path instead. | `windows` |
 | `aboveIcons` | Where Gklets rest: `false` = behind the desktop icons (you can drop icons on them; click actions work while peeking), `true` = above the icons (directly clickable, but they cover icons) | `false` |
 
 ## Bundled scripts and example Gklets

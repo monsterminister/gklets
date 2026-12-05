@@ -53,6 +53,7 @@ struct AppConfig: Codable {
     var peekVeil: Double?      // strength of the frosted background while peeking, 0 (off) … 1, default 0.5
     var aboveIcons: Bool?      // default for all Gklets: false = behind the desktop icons (default), true = above
     var peekColor: String?     // tint of that background, "#RRGGBB" or "#RRGGBBAA", default "#00000033"
+    var peekBackground: String?   // "windows" (default: frosted windows), "wallpaper" or a path to a picture
 }
 
 enum Paths {
@@ -979,8 +980,24 @@ final class PeekVeilView: NSVisualEffectView {
 }
 
 @MainActor
+/// A picture filling the screen behind the Gklets while peeking ("wallpaper" or a picture file).
+final class PeekPictureView: NSView {
+    var onClick: (() -> Void)?
+    init(frame: NSRect, image: NSImage) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.contents = image
+        layer?.contentsGravity = .resizeAspectFill
+        layer?.masksToBounds = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onClick?() }
+}
+
 final class PeekVeil: NSWindow {
-    init(screen: NSScreen, tint tintColor: NSColor, onClick: @escaping () -> Void) {
+    /// picture = nil → frosted glass over the windows; otherwise this picture covers the windows
+    init(screen: NSScreen, tint tintColor: NSColor, picture: NSImage? = nil, onClick: @escaping () -> Void) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
@@ -990,6 +1007,18 @@ final class PeekVeil: NSWindow {
         isReleasedWhenClosed = false
         alphaValue = 0
 
+        if let picture {
+            let view = PeekPictureView(frame: NSRect(origin: .zero, size: screen.frame.size), image: picture)
+            view.onClick = onClick
+            let tint = NSView(frame: view.bounds)
+            tint.wantsLayer = true
+            tint.layer?.backgroundColor = tintColor.cgColor
+            tint.autoresizingMask = [.width, .height]
+            view.addSubview(tint)
+            contentView = view
+            setFrame(screen.frame, display: false)
+            return
+        }
         let blur = PeekVeilView(frame: NSRect(origin: .zero, size: screen.frame.size))
         blur.material = .fullScreenUI
         blur.blendingMode = .behindWindow
@@ -1418,6 +1447,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         endPeek()
+        peekPictureCache.removeAll()
         updateHotKey()
         gklets.forEach { $0.stop() }
         selected = nil
@@ -1771,8 +1801,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             peekActive = true
             statusItem.button?.image = menuBarIcon(filled: true)
             let tint = parseColor(appConfig.peekColor, fallback: NSColor.black.withAlphaComponent(0.2))
-            veils = peekVeil > 0 ? NSScreen.screens.map { PeekVeil(screen: $0, tint: tint) { [weak self] in self?.endPeek() } } : []
-            let veilAlpha = CGFloat(peekVeil)
+            let usesPicture = (appConfig.peekBackground ?? "windows").lowercased() != "windows"
+            veils = (peekVeil > 0 || usesPicture) ? NSScreen.screens.map { screen in
+                PeekVeil(screen: screen, tint: tint, picture: peekPicture(for: screen)) { [weak self] in self?.endPeek() }
+            } : []
+            // a picture covers the windows completely; frosted glass uses peekVeil as its strength
+            let veilAlpha = usesPicture ? 1 : CGFloat(peekVeil)
             for v in veils {
                 v.orderFrontRegardless()
                 NSAnimationContext.runAnimationGroup { ctx in
@@ -1783,6 +1817,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for (i, n) in gklets.enumerated() { n.beginPeek(delay: Double(i) * 0.035) }
         }
         if !hold { schedulePeekEnd() }
+    }
+
+    /// Picture shown behind the Gklets while peeking, or nil for frosted glass ("windows").
+    /// "wallpaper" = the desktop picture macOS reports (for moving or rotating wallpapers this may be
+    /// a still or the default picture); anything else = a picture file.
+    private var peekPictureCache: [String: NSImage] = [:]
+    func peekPicture(for screen: NSScreen) -> NSImage? {
+        let setting = (appConfig.peekBackground ?? "windows").trimmingCharacters(in: .whitespaces)
+        let path: String
+        switch setting.lowercased() {
+        case "windows", "": return nil
+        case "wallpaper":
+            guard let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return nil }
+            path = url.path
+        default:
+            path = (setting as NSString).expandingTildeInPath
+        }
+        if let cached = peekPictureCache[path] { return cached }
+        let image = NSImage(contentsOfFile: path)
+        if let image { peekPictureCache[path] = image }
+        return image
     }
 
     func schedulePeekEnd() {

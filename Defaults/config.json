@@ -39,6 +39,7 @@
   "peekSeconds": 2,   // how long they stay in front after a tap or click
   "peekVeil": 0.5,   // frosted background while peeking: 0 = none … 1 = full
   "peekColor": "#00000033",   // tint of the peek background: "#RRGGBB" or "#RRGGBBAA" (AA = opacity)
+  "peekBackground": "windows",   // behind the Gklets while peeking: "windows" = frosted windows, "wallpaper" = desktop picture, or a picture path like "~/Pictures/peek.jpg"
   "aboveIcons": false,   // false = Gklets sit behind the desktop icons (click actions work while peeking), true = above them
   "gklets": [
     // ── The Gklets ─────────────────────────────────────────────────────────────
