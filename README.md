@@ -2,7 +2,7 @@
 
 **Shell output on your Mac desktop – a lightweight, native successor to GeekTool.**
 
-🌐 [Website](https://monsterminister.github.io/gklets/) · ⬇️ [Download](https://github.com/monsterminister/gklets/releases/latest)
+🌐 [Website](https://monsterminister.github.io/gklets/) · ⬇️ [Download](https://github.com/monsterminister/gklets/releases/latest) · 🧰 [More projects by Martin Schenk](https://monsterminister.github.io/)
 
 ![Clock, date and weather as a Gklet](docs/hero.jpg)
 
