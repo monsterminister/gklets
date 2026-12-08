@@ -41,7 +41,11 @@ If you can write it in the Terminal, you can put it on your desktop.
 
 ## Installation
 
-A ready-to-use, notarized download is planned. Until then, build it yourself – it takes about a minute:
+**Download:** get `Gklets-1.0.dmg` from the [Releases](https://github.com/monsterminister/gklets/releases) page, open it and drag **Gklets** to **Applications**. The app is signed with a Developer ID and notarized by Apple, so it opens without warnings.
+
+On first launch Gklets creates `~/.config/gklets/` with a commented example configuration and its scripts. Turn on *Launch at Login* in the Settings window if you like.
+
+**Build from source** – takes about a minute:
 
 ```bash
 git clone https://github.com/monsterminister/gklets.git
@@ -50,7 +54,7 @@ cd gklets
 ./build.sh
 ```
 
-`build.sh` compiles the app, installs it to `~/Applications/Gklets.app` and starts it. On first launch Gklets creates `~/.config/gklets/` with a commented example configuration and its scripts.
+`build.sh` compiles the app, installs it to `~/Applications/Gklets.app` and starts it.
 
 ## Quick start
 
@@ -183,6 +187,7 @@ English is the base language in the code (`L("…")` in `Sources/main.swift`); t
 
 - **Build:** `./build.sh` compiles `Sources/*.swift` with `swiftc` (no Xcode project needed), bundles the app outside `~/Documents` (iCloud adds attributes there that `codesign` rejects), installs it to `~/Applications` and restarts it – via launchd if *Launch at Login* is on.
 - **Code signing:** `./Tools/make_signing_cert.sh` creates a self-signed certificate "Gklets Local Code Signing" in your login keychain (once). `build.sh` then signs with it, so the app keeps the same identity across builds and firewalls such as Little Snitch don't ask again after every rebuild. Without the certificate, `build.sh` signs ad hoc.
+- **Release:** `./release.sh` builds `dist/Gklets-<version>.dmg`: signed with your Developer ID (hardened runtime), notarized and stapled – app and disk image – and checked with Gatekeeper. It needs a "Developer ID Application" certificate in the keychain and notarization credentials stored once with `xcrun notarytool store-credentials "gklets-notary" --apple-id <Apple ID> --team-id <Team ID>` (app-specific password). The version comes from the file `VERSION`.
 - **Icon:** edit `Tools/make_icon.swift`, then run `./Tools/make_icns.sh` and `./build.sh`.
 - **Test a fresh install:** `GKLETS_CONFIG_DIR=/some/empty/dir ~/Applications/Gklets.app/Contents/MacOS/Gklets` runs a separate instance against another config folder; add `-AppleLanguages '(en)'` to try another language.
 - **Layout:** `Sources/main.swift` (app), `Sources/ConfigPatcher.swift` (comment-preserving config saving), `Defaults/` (example config and scripts shipped in the app), `Localization/` (UI translations), `Tools/` (icon, signing certificate, remote control), `docs/` (images).

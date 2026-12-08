@@ -8,3 +8,6 @@ build/
 # backups and local leftovers
 *.bak
 *.before-comments
+
+# release output
+dist/
