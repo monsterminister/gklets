@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gklets – shell output on your Mac desktop</title>
+<meta name="description" content="Gklets is a lightweight, native successor to GeekTool: small desktop widgets that show the output of shell commands or pictures on your Mac.">
+<meta property="og:title" content="Gklets – shell output on your Mac desktop">
+<meta property="og:description" content="A lightweight, native successor to GeekTool for current macOS.">
+<meta property="og:image" content="https://monsterminister.github.io/gklets/desktop.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --bg: #0b1026;
+    --bg-2: #141a3d;
+    --card: rgba(255, 255, 255, 0.05);
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #eef0ff;
+    --muted: #a9afd6;
+    --accent: #5ef2b5;      /* the prompt green from the icon */
+    --violet: #8b6cf0;
+    --pink: #f472b6;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  img { max-width: 100%; display: block; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+  /* night sky behind the top of the page */
+  .sky {
+    background:
+      radial-gradient(1200px 500px at 15% -10%, rgba(34, 211, 238, 0.18), transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, rgba(244, 114, 182, 0.16), transparent 60%),
+      linear-gradient(180deg, #0b1026 0%, #1e1650 55%, var(--bg) 100%);
+  }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  nav .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; }
+  nav .brand img { width: 30px; height: 30px; }
+  nav .links a { color: var(--muted); margin-left: 22px; font-size: 15px; }
+  nav .links a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 56px 0 28px; }
+  .hero .icon { width: 128px; height: 128px; margin: 0 auto 18px; filter: drop-shadow(0 18px 40px rgba(0,0,0,.45)); }
+  .hero h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.05; margin: 0 0 14px; letter-spacing: -0.02em; }
+  .hero .tagline { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
+  .hero .tagline strong { color: var(--text); font-weight: 600; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 22px; border-radius: 999px; font-weight: 600; font-size: 16px;
+    border: 1px solid var(--line); color: var(--text); background: var(--card);
+  }
+  .btn:hover { text-decoration: none; background: rgba(255,255,255,0.09); }
+  .btn.primary { background: var(--accent); color: #0b1026; border-color: transparent; }
+  .btn.primary:hover { background: #7ff6c6; }
+  .small { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+  .shot { margin: 44px auto 0; border-radius: var(--radius); overflow: hidden;
+          box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px var(--line); }
+
+  section { padding: 76px 0 0; }
+  h2 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 10px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); max-width: 680px; margin: 0 0 34px; font-size: 18px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .card .emoji { font-size: 24px; margin-bottom: 10px; display: block; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  figure { margin: 0; }
+  figure img { border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; text-align: center; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .split > *, .grid > *, .pair > * { min-width: 0; }   /* let code blocks scroll instead of widening the page */
+  pre {
+    margin: 0; padding: 20px; border-radius: var(--radius); overflow-x: auto;
+    background: #070a1c; border: 1px solid var(--line); font-size: 14px; line-height: 1.55; color: #d7dbff;
+  }
+  pre .c { color: #6f78a8; }      /* comment */
+  pre .k { color: #c4b5fd; }      /* key */
+  pre .s { color: var(--accent); } /* string */
+  pre .n { color: #fbbf24; }      /* number */
+
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 10px; }
+  .note { color: var(--muted); font-size: 15px; }
+
+  footer { margin-top: 90px; padding: 34px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+  footer .row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  @media (max-width: 760px) {
+    nav .links a:not(.gh) { display: none; }
+    .pair, .split { grid-template-columns: 1fr; }
+    .hero { padding-top: 30px; }
+    .hero .icon { width: 96px; height: 96px; }
+    section { padding-top: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sky">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#"><img src="favicon.png" alt=""> Gklets</a>
+      <div class="links">
+        <a href="#features">Features</a>
+        <a href="#config">Configuration</a>
+        <a href="#install">Install</a>
+        <a class="gh" href="https://github.com/monsterminister/gklets">GitHub</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <img class="icon" src="icon.png" alt="Gklets app icon" width="128" height="128">
+      <h1>Gklets</h1>
+      <p class="tagline">Shell output on your Mac desktop – <strong>a lightweight, native successor to GeekTool.</strong></p>
+      <div class="buttons">
+        <a class="btn primary" href="https://github.com/monsterminister/gklets/releases/latest">⬇&nbsp; Download for macOS</a>
+        <a class="btn" href="https://github.com/monsterminister/gklets">View on GitHub</a>
+      </div>
+      <p class="small">Free and open source (MIT) · macOS 14 or later, Apple Silicon · signed and notarized</p>
+      <img class="shot" src="desktop.jpg" alt="Gklets on a Mac desktop: clock and weather, a calendar and system information" width="1600" height="1040">
+    </header>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <section>
+    <h2>Remember geeklets?</h2>
+    <p class="lead">GeekTool put the output of shell commands on the Mac desktop – a clock, the calendar, system stats, whatever you could script. It hasn't been maintained for years. Gklets brings the idea back for current macOS: <strong style="color:var(--text)">if you can write it in the Terminal, you can put it on your desktop.</strong></p>
+  </section>
+
+  <section id="features">
+    <h2>Simple on the outside, solid on the inside</h2>
+    <p class="lead">One small native app – no web views, no frameworks, no dependencies, and almost no CPU.</p>
+    <div class="grid">
+      <div class="card"><span class="emoji">⌨️</span><h3>Any command as a widget</h3><p>Show the output of any shell command or script, refreshed at the interval you choose – with ANSI colors and per-line font styles.</p></div>
+      <div class="card"><span class="emoji">🖼️</span><h3>Pictures from anywhere</h3><p>Image files or pictures from the web that keep themselves fresh – a webcam, or the Earth live from a weather satellite.</p></div>
+      <div class="card"><span class="emoji">📐</span><h3>Stays put on every screen</h3><p>Anchor a Gklet to a corner, an edge or the center. It keeps its place when you switch between your laptop and a big monitor.</p></div>
+      <div class="card"><span class="emoji">✏️</span><h3>Edit mode</h3><p>Drag and resize with the mouse, pick positions and alignment in a small panel, and create new Gklets without touching a file.</p></div>
+      <div class="card"><span class="emoji">👀</span><h3>Peek</h3><p>Click the menu bar icon or press ⌃⌥⌘Space to bring all Gklets in front of your windows for a moment.</p></div>
+      <div class="card"><span class="emoji">🗂️</span><h3>Behind your icons</h3><p>Gklets live between the wallpaper and the desktop icons, so your desktop stays usable. Click actions open apps when you need them.</p></div>
+      <div class="card"><span class="emoji">🧾</span><h3>A config that explains itself</h3><p>One commented <code>config.json</code>. Gklets keeps your comments when it saves – and ships with ready-made scripts and examples.</p></div>
+      <div class="card"><span class="emoji">🛡️</span><h3>Doesn't hang, doesn't crash</h3><p>Every command runs in the background with a timeout. A slow script never freezes anything.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Your desktop, your layout</h2>
+    <p class="lead">From one quiet clock to a full dashboard – arrange Gklets however you like.</p>
+    <figure><img src="screenshot.jpg" alt="Many Gklets: clock and weather, calendar, world clock, disks, top memory, system information, online status and battery" width="1600" height="1040" loading="lazy"></figure>
+    <div class="pair">
+      <figure><img src="minimal.jpg" alt="Only clock, weather and calendar" loading="lazy"><figcaption>Just the essentials</figcaption></figure>
+      <figure><img src="arranged.jpg" alt="The same Gklets in a different arrangement" loading="lazy"><figcaption>Arranged your way</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="config">
+    <div class="split">
+      <div>
+        <h2>One line of shell is a widget</h2>
+        <p class="lead" style="margin-bottom:18px">Add a Gklet in edit mode with <em>New Gklet …</em> – or write it into <code>~/.config/gklets/config.json</code>. Changes appear about two seconds after you save.</p>
+        <p class="note">The file is JSON with comments and explains every setting. Ready-made scripts for clock &amp; weather, a calendar with week numbers and holidays, and system information are included – plus commented examples like a world clock, a battery bar, an online check and the Earth from space.</p>
+      </div>
+<pre><span class="c">// ── Gklet: uptime – time since the last restart</span>
+{
+  <span class="k">"name"</span>: <span class="s">"uptime"</span>,
+  <span class="k">"command"</span>: <span class="s">"uptime"</span>,
+  <span class="k">"interval"</span>: <span class="n">60</span>,
+  <span class="k">"anchor"</span>: <span class="s">"bottomRight"</span>,
+  <span class="k">"x"</span>: <span class="n">24</span>, <span class="k">"y"</span>: <span class="n">24</span>,
+  <span class="k">"width"</span>: <span class="n">420</span>, <span class="k">"height"</span>: <span class="n">30</span>,
+  <span class="k">"font"</span>: <span class="s">"system"</span>,
+  <span class="k">"color"</span>: <span class="s">"#FFFFFFCC"</span>,
+  <span class="k">"shadow"</span>: <span class="n">true</span>
+}</pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="split">
+      <figure><img src="edit-mode.jpg" alt="Edit mode with the Gklet Position panel" loading="lazy"></figure>
+      <div>
+        <h2>Point and click when you want to</h2>
+        <p class="lead" style="margin-bottom:0">In edit mode your Gklets come to the front. Drag them around, resize them at the corner, snap them to one of nine positions, choose the text alignment – and leave with Esc.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <div class="split" style="align-items:start">
+      <div class="card">
+        <h3>Download</h3>
+        <ol class="steps">
+          <li><a href="https://github.com/monsterminister/gklets/releases/latest">Download the latest <code>Gklets-x.y.dmg</code></a>.</li>
+          <li>Open it and drag <strong>Gklets</strong> to <strong>Applications</strong>.</li>
+          <li>Start Gklets – it creates a commented example configuration in <code>~/.config/gklets/</code>.</li>
+        </ol>
+        <p class="note" style="margin-top:12px">Signed with a Developer ID and notarized by Apple – it opens without warnings. Requires macOS 14 (Sonoma) or later on an Apple Silicon Mac.</p>
+      </div>
+      <div class="card">
+        <h3>Build from source</h3>
+<pre style="margin:10px 0 12px">git clone https://github.com/monsterminister/gklets.git
+cd gklets
+./build.sh</pre>
+        <p class="note">Needs only the Xcode Command Line Tools. The <a href="https://github.com/monsterminister/gklets#readme">README</a> covers every setting, the bundled scripts and how to write your own Gklets.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>© 2026 Martin Schenk · <a href="https://github.com/monsterminister/gklets/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/monsterminister/gklets">Source on GitHub</a></div>
+    <div>Weather data from <a href="https://wttr.in">wttr.in</a> · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool</div>
+  </div>
+</footer>
+
+</body>
+</html>
