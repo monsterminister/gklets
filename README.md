@@ -2,6 +2,8 @@
 
 **Shell output on your Mac desktop – a lightweight, native successor to GeekTool.**
 
+🌐 [Website](https://monsterminister.github.io/gklets/) · ⬇️ [Download](https://github.com/monsterminister/gklets/releases/latest)
+
 ![Clock, date and weather as a Gklet](docs/hero.jpg)
 
 Remember GeekTool and its *geeklets*? Gklets brings the idea back for current macOS: every **Gklet** is a small desktop widget that shows the output of a shell command (or an image) and refreshes it at the interval you choose. No web views, no frameworks, no dependencies – one native Swift/AppKit app that uses almost no CPU.
