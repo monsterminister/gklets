@@ -57,4 +57,19 @@ spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 mkdir -p dist
 cp "$DMG" dist/
 rm -rf "$OUT"
-echo "✅ dist/Gklets-$VERSION.dmg  (SHA-256: $(shasum -a 256 "dist/Gklets-$VERSION.dmg" | cut -d' ' -f1))"
+SHA=$(shasum -a 256 "dist/Gklets-$VERSION.dmg" | cut -d' ' -f1)
+echo "✅ dist/Gklets-$VERSION.dmg  (SHA-256: $SHA)"
+
+# Homebrew: update the cask in the tap checkout next to this repo (committed, not pushed –
+# push it only after the GitHub release with the DMG is published, or brew would get a 404).
+TAP="$(dirname "$PWD")/homebrew-tap"
+CASK="$TAP/Casks/gklets.rb"
+if [ -f "$CASK" ]; then
+  sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$CASK"
+  git -C "$TAP" commit -q -am "Update Gklets to $VERSION" && echo "✅ Homebrew cask updated and committed in $TAP"
+fi
+
+echo
+echo "Next steps:"
+echo "  1. GitHub release v$VERSION with dist/Gklets-$VERSION.dmg (gh release create v$VERSION dist/Gklets-$VERSION.dmg)"
+echo "  2. Then push the cask:  git -C \"$TAP\" push"

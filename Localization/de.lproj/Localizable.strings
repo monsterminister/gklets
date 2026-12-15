@@ -68,3 +68,19 @@
 "© 2026 Martin Schenk · MIT License" = "© 2026 Martin Schenk · MIT-Lizenz";
 "Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool · developed with Claude Code" = "Danke: Wetterdaten von wttr.in · Erdbild: NOAA/NESDIS (gemeinfrei) · inspiriert von GeekTool · entwickelt mit Claude Code";
 "Reloads config.json and runs every Gklet again" = "Lädt config.json neu und lässt alle Gklets neu laufen";
+
+/* Updates */
+"Update Available: Gklets %@ …" = "Update verfügbar: Gklets %@ …";
+"Check for Updates Automatically" = "Automatisch nach Updates suchen";
+"Check Now" = "Jetzt prüfen";
+"At launch and once a day, Gklets asks GitHub whether a new version exists. Nothing else is sent." = "Beim Start und einmal am Tag fragt Gklets bei GitHub nach, ob es eine neue Version gibt. Sonst wird nichts übertragen.";
+"Gklets %@ is available" = "Gklets %@ ist verfügbar";
+"You have version %@. Update in Terminal with: brew upgrade gklets" = "Du hast Version %@. Aktualisieren im Terminal mit: brew upgrade gklets";
+"You have version %@. Download the new version and replace the app in your Applications folder." = "Du hast Version %@. Lade die neue Version und ersetze damit die App im Programme-Ordner.";
+"Show Release Notes" = "Änderungen ansehen";
+"Download" = "Laden";
+"Later" = "Später";
+"Could not check for updates" = "Update-Prüfung fehlgeschlagen";
+"GitHub could not be reached. Please try again later." = "GitHub ist nicht erreichbar. Bitte später noch einmal versuchen.";
+"Gklets is up to date" = "Gklets ist aktuell";
+"Version %@ is the newest version." = "Version %@ ist die neueste Version.";

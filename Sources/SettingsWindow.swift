@@ -1,4 +1,4 @@
-// SettingsWindow – the small "Settings" window: launch at login, config file, about & credits.
+// SettingsWindow – the small "Settings" window: launch at login, updates, config file, about & credits.
 // Everything else is set in config.json, which explains itself.
 
 import AppKit
@@ -8,7 +8,10 @@ final class SettingsWindow: NSWindow {
     var onEditConfig: (() -> Void)?
     var onRevealConfig: (() -> Void)?
     var onToggleLogin: (() -> Void)?
+    var updater: UpdateChecker? { didSet { refreshUpdates() } }
     private let loginBox = NSButton(checkboxWithTitle: L("Launch at Login"), target: nil, action: nil)
+    private let updateBox = NSButton(checkboxWithTitle: L("Check for Updates Automatically"), target: nil, action: nil)
+    private let updateStatus = NSTextField(labelWithString: "")
     static let repoURL = URL(string: "https://github.com/monsterminister/gklets")!
 
     init() {
@@ -21,7 +24,22 @@ final class SettingsWindow: NSWindow {
         center()
     }
 
-    func refresh(loginEnabled: Bool) { loginBox.state = loginEnabled ? .on : .off }
+    func refresh(loginEnabled: Bool) {
+        loginBox.state = loginEnabled ? .on : .off
+        refreshUpdates()
+    }
+
+    func refreshUpdates() {
+        guard let updater else { return }
+        updateBox.state = updater.automatic ? .on : .off
+        if let new = updater.available {
+            updateStatus.stringValue = String(format: L("Gklets %@ is available"), new.version)
+            updateStatus.textColor = .systemOrange
+            updateStatus.isHidden = false
+        } else {
+            updateStatus.isHidden = true
+        }
+    }
 
     // MARK: Layout
 
@@ -47,8 +65,17 @@ final class SettingsWindow: NSWindow {
         // General
         loginBox.target = self
         loginBox.action = #selector(loginToggled)
+        updateBox.target = self
+        updateBox.action = #selector(updateToggled)
+        updateStatus.font = .systemFont(ofSize: 12)
+        let updateRow = NSStackView(views: [updateBox, button(L("Check Now"), #selector(checkNow))])
+        updateRow.orientation = .horizontal
+        updateRow.spacing = 10
         let general = NSStackView(views: [heading(L("General")), loginBox,
-                                          note(L("Starts Gklets when you log in and restarts it if it ever quits unexpectedly."))])
+                                          note(L("Starts Gklets when you log in and restarts it if it ever quits unexpectedly.")),
+                                          updateRow,
+                                          updateStatus,
+                                          note(L("At launch and once a day, Gklets asks GitHub whether a new version exists. Nothing else is sent."))])
 
         // Configuration
         let buttons = NSStackView(views: [button(L("Edit config.json …"), #selector(editConfig)),
@@ -107,6 +134,8 @@ final class SettingsWindow: NSWindow {
     // MARK: Actions
 
     @objc private func loginToggled() { onToggleLogin?() }
+    @objc private func updateToggled() { updater?.automatic = updateBox.state == .on }
+    @objc private func checkNow() { updater?.check(manual: true) }
     @objc private func editConfig() { onEditConfig?() }
     @objc private func revealConfig() { onRevealConfig?() }
     @objc private func openRepo() { NSWorkspace.shared.open(SettingsWindow.repoURL) }

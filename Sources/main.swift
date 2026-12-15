@@ -1302,8 +1302,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         w.onEditConfig = { [weak self] in self?.editConfig() }
         w.onRevealConfig = { [weak self] in self?.revealConfig() }
         w.onToggleLogin = { [weak self] in self?.toggleLogin() }
+        w.updater = updater
         return w
     }()
+    let updater = UpdateChecker()
 
     var launchesAtLogin: Bool { FileManager.default.fileExists(atPath: Paths.launchAgent.path) }
 
@@ -1362,6 +1364,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ensureConfigExists()
         setupStatusItem()
         loadConfig(showErrors: true)
+        updater.onChange = { [weak self] in self?.settingsWindow.refreshUpdates() }
+        updater.start()
 
         // watch the config file (editors often save atomically → poll the mtime)
         watchTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -1673,6 +1677,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         // kept minimal on purpose: peek = click on the icon or the shortcut (see tooltip);
         // refresh, new Gklet and editing config.json live in the edit-mode panel
+        if let new = updater.available {
+            menu.addItem(item(String(format: L("Update Available: Gklets %@ …"), new.version), #selector(showUpdate), ""))
+            menu.addItem(.separator())
+        }
         let edit = item(editing ? L("Stop Editing") : L("Edit Mode"), #selector(toggleEditing), "")
         edit.state = editing ? .on : .off
         menu.addItem(edit)
@@ -1692,6 +1700,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item(L("Settings …"), #selector(openSettings), ""))
         menu.addItem(.separator())
         menu.addItem(item(L("Quit Gklets"), #selector(quit), ""))
+    }
+
+    @objc func showUpdate() {
+        if let new = updater.available { updater.announce(new) }
     }
 
     func item(_ title: String, _ sel: Selector, _ key: String) -> NSMenuItem {

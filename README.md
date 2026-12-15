@@ -45,6 +45,15 @@ If you can write it in the Terminal, you can put it on your desktop.
 
 **Download:** get `Gklets-1.0.dmg` from the [Releases](https://github.com/monsterminister/gklets/releases) page, open it and drag **Gklets** to **Applications**. The app is signed with a Developer ID and notarized by Apple, so it opens without warnings.
 
+**Homebrew:**
+
+```bash
+brew trust monsterminister/tap    # once: Homebrew only loads casks from taps you trust
+brew install --cask monsterminister/tap/gklets
+```
+
+**Updates:** from version 1.0.1 on, Gklets checks GitHub at launch and once a day and tells you when a new version is out (Settings → *Check for Updates Automatically*). Homebrew users update with `brew upgrade`.
+
 On first launch Gklets creates `~/.config/gklets/` with a commented example configuration and its scripts. Turn on *Launch at Login* in the Settings window if you like.
 
 **Build from source** – takes about a minute:
