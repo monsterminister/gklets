@@ -66,7 +66,7 @@
 "Everything else – the Gklets themselves, the peek and the shortcut – is set in config.json. The file explains each setting; changes apply about 2 seconds after you save." = "Alles Weitere – die Gklets selbst, der Peek und die Tastenkombination – steht in config.json. Die Datei erklärt jede Einstellung; Änderungen gelten etwa 2 Sekunden nach dem Speichern.";
 "Version %@ – shell output on your Mac desktop" = "Version %@ – Shell-Ausgaben auf dem Mac-Schreibtisch";
 "© 2026 Martin Schenk · MIT License" = "© 2026 Martin Schenk · MIT-Lizenz";
-"Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool · developed with Claude Code" = "Danke: Wetterdaten von wttr.in · Erdbild: NOAA/NESDIS (gemeinfrei) · inspiriert von GeekTool · entwickelt mit Claude Code";
+"Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool" = "Danke: Wetterdaten von wttr.in · Erdbild: NOAA/NESDIS (gemeinfrei) · inspiriert von GeekTool";
 "Reloads config.json and runs every Gklet again" = "Lädt config.json neu und lässt alle Gklets neu laufen";
 
 /* Updates */

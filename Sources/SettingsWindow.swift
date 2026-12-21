@@ -102,7 +102,7 @@ final class SettingsWindow: NSWindow {
             note(String(format: L("Version %@ – shell output on your Mac desktop"), version), size: 12, width: 300),
             note(L("© 2026 Martin Schenk · MIT License"), size: 12, width: 300),
             link,
-            note(L("Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool · developed with Claude Code"), width: 300),
+            note(L("Credits: weather data from wttr.in · Earth picture: NOAA/NESDIS (public domain) · inspired by GeekTool"), width: 300),
         ])
         about.alignment = .leading
         about.spacing = 4
