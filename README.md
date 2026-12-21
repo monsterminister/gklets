@@ -43,7 +43,7 @@ If you can write it in the Terminal, you can put it on your desktop.
 
 ## Installation
 
-**Download:** get `Gklets-1.0.dmg` from the [Releases](https://github.com/monsterminister/gklets/releases) page, open it and drag **Gklets** to **Applications**. The app is signed with a Developer ID and notarized by Apple, so it opens without warnings.
+**Download:** get the latest `Gklets-x.y.z.dmg` from the [Releases](https://github.com/monsterminister/gklets/releases) page, open it and drag **Gklets** to **Applications**. The app is signed with a Developer ID and notarized by Apple, so it opens without warnings.
 
 **Homebrew:**
 
