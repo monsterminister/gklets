@@ -119,6 +119,10 @@
   //    x, y          distance from the anchor's edges in points (for the middle:
   //                  offset from the center); menu bar and Dock are left out
   //    width, height size in points
+  //    autoSize      true = the size follows the output: the Gklet grows and
+  //                  shrinks with it, its anchored edge stays in place (in edit
+  //                  mode: tick "Size follows output"); width and height are
+  //                  then only used when you turn it off again
   //    screen        display number, 0 = main display
   //    aboveIcons    true = in front of the desktop icons (see Settings)
   //
@@ -271,6 +275,7 @@
     //   "y": -110,
     //   "width": 380,
     //   "height": 60,
+    //   "autoSize": true,   // one more line for every drive you plug in
     //   "fontSize": 13,
     //   "color": "#FFFFFFCC",
     //   "background": "#00000055",

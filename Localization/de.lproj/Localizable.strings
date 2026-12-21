@@ -120,3 +120,8 @@
 "a picture file on the desktop; Gklets ships this sample (any PNG/JPEG path works)" = "Eine Bilddatei am Schreibtisch; dieses Beispiel ist dabei (jeder Pfad zu PNG oder JPEG geht)";
 "earth" = "Erde";
 "live view of the Earth from the NOAA weather satellite GOES-19, new every 10 minutes (public domain)" = "Die Erde live vom NOAA-Wettersatelliten GOES-19, alle 10 Minuten neu (gemeinfrei)";
+
+/* autoSize */
+"Size follows output" = "Größe automatisch";
+"The Gklet grows and shrinks with its output. Its anchored edge stays in place." = "Das Gklet wächst und schrumpft mit seiner Ausgabe. Die verankerte Kante bleibt, wo sie ist.";
+"Pictures keep the size you give them." = "Bilder behalten die Größe, die du ihnen gibst.";

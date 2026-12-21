@@ -19,6 +19,7 @@ struct GkletConfig: Codable {
     var y: Double
     var width: Double
     var height: Double
+    var autoSize: Bool?        // true = the size follows the output (shell Gklets); width/height are then only a fallback
     var screen: Int?           // 0 = main display
     var anchor: String?        // topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
     var onClick: String?       // shell command run on click, e.g. "open -b com.apple.iCal"
@@ -384,6 +385,8 @@ final class EditOverlay: NSView {
     var onClick: (() -> Void)?
     /// Clickable outside edit mode (only if a click action is configured)
     var clickable = false { didSet { window?.invalidateCursorRects(for: self) } }
+    /// false = the size comes from the output (autoSize): no resize grip, dragging only moves
+    var resizable = true { didSet { needsDisplay = true } }
     private var resizing = false
     private var startMouse = NSPoint.zero
     private var startFrame = NSRect.zero
@@ -406,6 +409,7 @@ final class EditOverlay: NSView {
         tint.setStroke()
         border.stroke()
         // resize grip at the bottom right
+        guard resizable else { (" \(title) " as NSString).draw(at: NSPoint(x: 3, y: bounds.maxY - 15), withAttributes: titleAttributes(tint)); return }
         let g = NSBezierPath()
         for i in 1...3 {
             let o = CGFloat(i) * 5
@@ -414,18 +418,17 @@ final class EditOverlay: NSView {
         }
         g.lineWidth = 1.5
         g.stroke()
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: NSColor.black,
-            .backgroundColor: tint,
-        ]
-        (" \(title) " as NSString).draw(at: NSPoint(x: 3, y: bounds.maxY - 15), withAttributes: attrs)
+        (" \(title) " as NSString).draw(at: NSPoint(x: 3, y: bounds.maxY - 15), withAttributes: titleAttributes(tint))
+    }
+
+    private func titleAttributes(_ tint: NSColor) -> [NSAttributedString.Key: Any] {
+        [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: NSColor.black, .backgroundColor: tint]
     }
 
     override func mouseDown(with event: NSEvent) {
         guard editing, let w = window else { return }
         let p = convert(event.locationInWindow, from: nil)
-        resizing = p.x > bounds.maxX - grip && p.y < grip
+        resizing = resizable && p.x > bounds.maxX - grip && p.y < grip
         startMouse = NSEvent.mouseLocation
         startFrame = w.frame
         onSelect?()
@@ -476,6 +479,8 @@ final class Gklet {
     private var timer: Timer?
     private var running = false
     private var output = "…"
+    /// Size the output needs, with autoSize; nil = use width/height from the config.
+    private var fittedSize: NSSize?
     weak var controller: AppController?
 
     /// Resting levels: just behind the Finder's desktop icons (above the wallpaper), or just above them.
@@ -527,6 +532,7 @@ final class Gklet {
     }
 
     var isImage: Bool { (config.type ?? "shell").lowercased() == "image" }
+    var autoSizes: Bool { (config.autoSize ?? false) && !isImage }
     var displayName: String { config.name ?? "Gklet \(index + 1)" }
     static let margin: Double = 24
 
@@ -567,6 +573,8 @@ final class Gklet {
         case "right": label.alignment = .right; imageView.imageAlignment = .alignRight
         default: label.alignment = .left; imageView.imageAlignment = .alignLeft
         }
+        overlay.resizable = !autoSizes
+        if !autoSizes { fittedSize = nil }
         render()
         if c.shadow ?? false {
             let s = NSShadow()
@@ -591,7 +599,9 @@ final class Gklet {
     func layout() {
         guard let scr = targetScreen else { return }
         let vf = scr.visibleFrame
-        let w = CGFloat(config.width), h = CGFloat(config.height)
+        // with autoSize the output decides – but never larger than the screen
+        let w = min(fittedSize?.width ?? CGFloat(config.width), vf.width)
+        let h = min(fittedSize?.height ?? CGFloat(config.height), vf.height)
         let a = Anchor(rawValue: config.anchor ?? "") ?? .topLeft
         let f = a.frame(x: CGFloat(config.x), y: CGFloat(config.y), w: w, h: h, in: vf)
         window.setFrame(clamp(f, to: vf), display: true)
@@ -652,6 +662,18 @@ final class Gklet {
                                              weight: $0.fontWeight ?? config.fontWeight) },
             lineColors: styles.map { $0.color.map { parseColor($0, fallback: base) } },
             lineSpacesBefore: styles.contains { $0.spaceBefore != nil } ? styles.map { CGFloat($0.spaceBefore ?? 0) } : [])
+        fitToOutput()
+    }
+
+    /// autoSize: grows and shrinks the window to the output; the anchored edge stays where it is.
+    private func fitToOutput() {
+        guard autoSizes, let cell = label.cell else { return }
+        let pad = CGFloat(config.padding ?? 0) * 2
+        let text = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: 10_000, height: 10_000))
+        let size = NSSize(width: max(ceil(text.width) + pad, 30), height: max(ceil(text.height) + pad, 16))
+        guard size != fittedSize else { return }
+        fittedSize = size
+        layout()
     }
 
     func setSelected(_ on: Bool) { overlay.selected = on }
@@ -768,6 +790,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     var onAnchor: ((Anchor) -> Void)?
     var onAlign: ((String) -> Void)?
     var onAboveIcons: ((Bool) -> Void)?
+    var onAutoSize: ((Bool) -> Void)?
     var onDone: (() -> Void)?
     var onNew: (() -> Void)?
     var onEditConfig: (() -> Void)?
@@ -776,6 +799,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
     private let nameLabel = NSTextField(labelWithString: "")
     private let alignControl = NSSegmentedControl()
     private let clickableBox = NSButton(checkboxWithTitle: L("Directly clickable"), target: nil, action: nil)
+    private let autoSizeBox = NSButton(checkboxWithTitle: L("Size follows output"), target: nil, action: nil)
     static let aligns = ["left", "center", "right"]
 
     init() {
@@ -836,6 +860,11 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         clickableBox.font = .systemFont(ofSize: 11)
         clickableBox.frame = NSRect(x: left - 2, y: 246, width: gridW + 20, height: 18)
         v.addSubview(clickableBox)
+        autoSizeBox.target = self
+        autoSizeBox.action = #selector(autoSizeChanged(_:))
+        autoSizeBox.font = .systemFont(ofSize: 11)
+        autoSizeBox.frame = NSRect(x: left - 2, y: 268, width: gridW + 20, height: 18)
+        v.addSubview(autoSizeBox)
         v.addSubview(alignControl)
 
         let hint = NSTextField(wrappingLabelWithString:
@@ -844,7 +873,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         hint.textColor = .secondaryLabelColor
         // compute the height from the text so nothing gets cut off
         let hintH = ceil(hint.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: gridW, height: 1000)).height)
-        hint.frame = NSRect(x: left, y: 274, width: gridW, height: hintH)
+        hint.frame = NSRect(x: left, y: 296, width: gridW, height: hintH)
         v.addSubview(hint)
 
         let done = NSButton(title: L("Done"), target: self, action: #selector(doneClicked))
@@ -903,6 +932,11 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         } else {
             alignControl.selectedSegment = -1
         }
+        autoSizeBox.isEnabled = g.map { !$0.isImage } ?? false
+        autoSizeBox.state = g?.autoSizes == true ? .on : .off
+        autoSizeBox.toolTip = g?.isImage == true
+            ? L("Pictures keep the size you give them.")
+            : L("The Gklet grows and shrinks with its output. Its anchored edge stays in place.")
         clickableBox.isEnabled = g?.hasClickAction == true
         clickableBox.state = (g.map { $0.restingLevel == Gklet.aboveIconsLevel } ?? false) ? .on : .off
         clickableBox.toolTip = g == nil || g!.hasClickAction
@@ -916,6 +950,7 @@ final class PositionPanel: NSPanel, NSWindowDelegate {
         onAlign?(PositionPanel.aligns[sender.selectedSegment])
     }
     @objc private func clickableChanged(_ sender: NSButton) { onAboveIcons?(sender.state == .on) }
+    @objc private func autoSizeChanged(_ sender: NSButton) { onAutoSize?(sender.state == .on) }
     @objc private func doneClicked() { onDone?() }
     @objc private func newClicked() { onNew?() }
     @objc private func editConfigClicked() { onEditConfig?() }
@@ -1410,6 +1445,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         p.onAnchor = { [weak self] a in self?.chooseAnchor(a) }
         p.onAlign = { [weak self] al in self?.chooseAlign(al) }
         p.onAboveIcons = { [weak self] on in self?.chooseAboveIcons(on) }
+        p.onAutoSize = { [weak self] on in self?.chooseAutoSize(on) }
         p.onDone = { [weak self] in if self?.editing == true { self?.toggleEditing() } }
         p.onNew = { [weak self] in self?.newGklet() }
         p.onRefresh = { [weak self] in self?.reload() }
@@ -1675,6 +1711,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.show(for: g)
     }
 
+    /// autoSize on: the size follows the output. Off: the current size stays (written as width/height).
+    func chooseAutoSize(_ on: Bool) {
+        guard let g = selected, g.index < appConfig.gklets.count else { return }
+        let f = g.window.frame
+        g.config.autoSize = on
+        appConfig.gklets[g.index].autoSize = on
+        var keys = ["autoSize"]
+        if !on {
+            g.config.width = Double(f.width.rounded())
+            g.config.height = Double(f.height.rounded())
+            appConfig.gklets[g.index].width = g.config.width
+            appConfig.gklets[g.index].height = g.config.height
+            keys += ["width", "height"]
+        }
+        saveGklet(g.index, keys: keys)
+        g.applyConfig()
+        panel.show(for: g)
+    }
+
     /// Writes position, size, anchor and alignment of a Gklet back to the config.
     func gkletChanged(_ g: Gklet) {
         guard g.index < appConfig.gklets.count else { return }
@@ -1710,6 +1765,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "align": json = c.align.map(JSONLiteral.string)
             case "enabled": json = JSONLiteral.bool(c.enabled ?? true)
             case "aboveIcons": json = c.aboveIcons.map(JSONLiteral.bool)
+            case "autoSize": json = c.autoSize.map(JSONLiteral.bool)
             case "screen": json = String(c.screen ?? 0); insert = c.screen != nil
             default: break
             }
@@ -1903,10 +1959,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let width = min(max(Double(CGFloat(cols) * charW) + 24, 200), 900).rounded()
         let height = min(max(Double(CGFloat(max(lines.count, 1)) * lineH) + 24, 44), 700).rounded()
 
-        let c = GkletConfig(name: name, command: command, interval: interval,
+        var c = GkletConfig(name: name, command: command, interval: interval,
                               x: 0, y: 0, width: width, height: height, anchor: Anchor.center.rawValue,
                               fontSize: 13, color: "#FFFFFFCC", background: "#00000055",
                               cornerRadius: 10, padding: 10)
+        c.autoSize = true
         let fields = [
             "\"name\": \(JSONLiteral.string(name))",
             "\"command\": \(JSONLiteral.string(command))",
@@ -1916,6 +1973,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "\"y\": 0",
             "\"width\": \(JSONLiteral.number(width))",
             "\"height\": \(JSONLiteral.number(height))",
+            "\"autoSize\": true",
             "\"fontSize\": 13",
             "\"color\": \"#FFFFFFCC\"",
             "\"background\": \"#00000055\"",

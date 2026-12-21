@@ -91,6 +91,7 @@ They fade in front of your frosted windows – or, if you prefer, your desktop p
 Right-click the menu bar icon → **Edit Mode**. The Gklets come to the front in front of the same background as when peeking. Drag Gklets with the mouse and resize them at the bottom-right corner; positions are saved automatically. In the **Gklet Position** panel, click a Gklet (orange frame) and then
 - pick one of **9 positions** (left/center/right × top/middle/bottom) – the Gklet stays in that corner on every screen size,
 - pick the **text alignment** (left, center, right),
+- tick **Size follows output** to let a Gklet grow and shrink with its output – handy for lists of changing length such as drives or processes (new Gklets with your own command start with it on);
 - tick **Directly clickable** to keep a Gklet with a click action above the desktop icons, so a click reaches it directly (otherwise click actions work while peeking).
 
 **New Gklet …** in the panel offers ready-made templates – clock & weather, calendar, world clock, disks, battery, online status, countdown, the Earth from space and more – or your own command. Pick one, adjust name, command and interval, try it right in the dialog, and the new Gklet appears in the middle of the screen, ready to be placed. The templates are the examples in the bundled `config.json`: every entry there with a `// ── Gklet: name – description` line shows up in the dialog. **Reload Gklets** reloads `config.json` and runs every Gklet again. **Edit config.json …** leaves edit mode and opens the file. Clicking the background deselects the current Gklet; **Esc** or **Done** ends edit mode.
@@ -127,6 +128,7 @@ The smallest possible Gklet:
 | `anchor` | `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` | `topLeft` |
 | `x`, `y` | Distance from the anchor edge in points (for center: offset from the screen center), excluding menu bar and Dock | required |
 | `width`, `height` | Size in points | required |
+| `autoSize` | `true` = the size follows the output: the Gklet grows and shrinks with it, the anchored edge stays in place. `width`/`height` are then only used when you turn it off. Shell Gklets only. | `false` |
 | `screen` | Display index (0 = main display) | 0 |
 | `font` | `mono`, `system` or a font name | `mono` |
 | `fontSize`, `fontWeight` | e.g. 14, `thin`/`light`/`bold` | 13, `regular` |
