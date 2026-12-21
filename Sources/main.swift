@@ -296,6 +296,20 @@ func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSText
     return out
 }
 
+/// Call right before runModal: keeps a dialog in front of everything, also the edit-mode
+/// background. runModal resets the window level to the modal panel level, which is below
+/// that background – so the level is set again as soon as the modal loop is running.
+/// (Without this the dialog hides behind the background and the app seems frozen.)
+@MainActor func keepInFront(_ window: NSWindow) {
+    window.level = AppController.dialogLevel
+    RunLoop.main.perform(inModes: [.modalPanel]) {
+        MainActor.assumeIsolated {
+            window.level = AppController.dialogLevel
+            window.orderFrontRegardless()
+        }
+    }
+}
+
 /// Loads a picture from a file path or web address; `completion` runs on the main thread.
 func loadPicture(_ source: String, timeout: Double, completion: @escaping (NSImage?) -> Void) {
     if source.contains("://"), let url = URL(string: source) {
@@ -1104,9 +1118,9 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
     var interval: Double { max(0, Double(intervalField.stringValue.replacingOccurrences(of: ",", with: ".")) ?? 60) }
 
     func run() -> Bool {
-        level = AppController.dialogLevel   // in front of the edit-mode background
         makeKeyAndOrderFront(nil)
         makeFirstResponder(nameField)
+        keepInFront(self)
         NSApp.runModal(for: self)
         orderOut(nil)
         return accepted && !command.isEmpty
@@ -2099,7 +2113,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         a.messageText = title
         a.informativeText = text
         a.alertStyle = .warning
-        a.window.level = AppController.dialogLevel
+        keepInFront(a.window)
         a.runModal()
     }
 }

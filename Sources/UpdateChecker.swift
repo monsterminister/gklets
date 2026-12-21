@@ -101,6 +101,7 @@ final class UpdateChecker {
         a.addButton(withTitle: installedWithHomebrew ? L("Show Release Notes") : L("Download"))
         a.addButton(withTitle: L("Later"))
         NSApp.activate(ignoringOtherApps: true)
+        keepInFront(a.window)
         if a.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.page) }
     }
 
@@ -109,6 +110,7 @@ final class UpdateChecker {
         a.messageText = title
         a.informativeText = text
         NSApp.activate(ignoringOtherApps: true)
+        keepInFront(a.window)
         a.runModal()
     }
 
