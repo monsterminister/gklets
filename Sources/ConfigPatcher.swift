@@ -54,14 +54,20 @@ struct ConfigPatcher {
     /// Appends a new Gklet object to the "gklets" list. `fields` are complete
     /// `"key": value` pairs; indentation follows the existing entries.
     mutating func appendGklet(fields: [String]) -> Bool {
+        appendGklet(object: "{\n" + fields.map { "  " + $0 }.joined(separator: ",\n") + "\n}")
+    }
+
+    /// Appends a Gklet given as text ("{ … }", may contain comments), optionally with a comment
+    /// line above it. Every line is indented to match the existing entries.
+    mutating func appendGklet(object text: String, comment: String? = nil) -> Bool {
         let root = skipTrivia(0)
         guard let top = members(ofObjectAt: root),
               let list = top.members.first(where: { $0.key == "gklets" }),
               let elements = elements(ofArrayAt: list.valueStart) else { return false }
 
         let elementIndent = elements.first.map { indentation(before: $0) } ?? "    "
-        let keyIndent = elementIndent + "  "
-        let object = "{\n" + fields.map { keyIndent + $0 }.joined(separator: ",\n") + "\n" + elementIndent + "}"
+        let object = ((comment.map { ["// " + $0] } ?? []) + text.components(separatedBy: "\n"))
+            .joined(separator: "\n" + elementIndent)
 
         if let last = elements.last, let lastEnd = valueEnd(last) {
             let after = skipTrivia(lastEnd)

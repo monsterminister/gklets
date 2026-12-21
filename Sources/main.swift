@@ -296,6 +296,24 @@ func ansiAttributed(_ s: String, font: NSFont, color: NSColor, alignment: NSText
     return out
 }
 
+/// Loads a picture from a file path or web address; `completion` runs on the main thread.
+func loadPicture(_ source: String, timeout: Double, completion: @escaping (NSImage?) -> Void) {
+    if source.contains("://"), let url = URL(string: source) {
+        // web images (webcams, satellite pictures): always fetch a fresh copy, never from a cache
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
+        request.setValue("Gklets", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            let img = data.flatMap { NSImage(data: $0) }
+            DispatchQueue.main.async { completion(img) }
+        }.resume()
+    } else {
+        DispatchQueue.global(qos: .utility).async {
+            let img = NSImage(contentsOf: URL(fileURLWithPath: (source as NSString).expandingTildeInPath))
+            DispatchQueue.main.async { completion(img) }
+        }
+    }
+}
+
 /// Runs a shell command asynchronously with a timeout. Never blocks the main thread.
 func runShell(_ command: String, shell: String, path: String, timeout: Double,
               completion: @escaping (String) -> Void) {
@@ -591,23 +609,10 @@ final class Gklet {
         if isImage {
             guard let src = config.path, !src.isEmpty else { return }
             running = true
-            let done: (NSImage?) -> Void = { [weak self] img in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.running = false
-                    if let img { self.imageView.image = img }
-                }
-            }
-            if src.contains("://"), let url = URL(string: src) {
-                // web images (webcams, satellite pictures): always fetch a fresh copy, never from a cache
-                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData,
-                                         timeoutInterval: config.timeout ?? 15)
-                request.setValue("Gklets", forHTTPHeaderField: "User-Agent")
-                URLSession.shared.dataTask(with: request) { data, _, _ in done(data.flatMap { NSImage(data: $0) }) }.resume()
-            } else {
-                DispatchQueue.global(qos: .utility).async {
-                    done(NSImage(contentsOf: URL(fileURLWithPath: (src as NSString).expandingTildeInPath)))
-                }
+            loadPicture(src, timeout: config.timeout ?? 15) { [weak self] img in
+                guard let self else { return }
+                self.running = false
+                if let img { self.imageView.image = img }
             }
         } else {
             guard let cmd = config.command, !cmd.isEmpty else { return }
@@ -1052,9 +1057,17 @@ final class PeekVeil: NSWindow {
 // MARK: - "New Gklet" dialog
 
 /// Resizable window for creating a Gklet: name, multi-line command (grows with the
-/// window), interval and a "try it" preview. Runs modally; `run()` returns true on "Create".
+/// window), interval and a "try it" preview. A template fills everything in; for picture
+/// templates the command field holds the path or URL. Runs modally; `run()` returns true on "Create".
 @MainActor
 final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
+    private let templates = GkletTemplate.bundled()
+    private(set) var template: GkletTemplate?   // nil = own command
+    private let templatePopup = NSPopUpButton()
+    private let info = NSTextField(wrappingLabelWithString: "")
+    private let cmdLabel = NSTextField(labelWithString: "")
+    private let picture = NSImageView()
+    private var tryCount = 0   // ignores the result of an older try
     private let nameField = NSTextField()
     private let intervalField = NSTextField()
     private let commandView: NSTextView
@@ -1070,14 +1083,15 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         self.path = path
         commandScroll = NSTextView.scrollableTextView()
         commandView = commandScroll.documentView as! NSTextView
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 500, height: 450),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 520, height: 500),
                    styleMask: [.titled, .closable, .resizable],
                    backing: .buffered, defer: false)
         title = L("New Gklet")
         delegate = self
         isReleasedWhenClosed = false
-        contentMinSize = NSSize(width: 460, height: 420)
+        contentMinSize = NSSize(width: 460, height: 460)
         buildLayout()
+        showTemplate()
         updateButtons()
         center()
     }
@@ -1108,10 +1122,19 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
             l.alignment = .right
             return l
         }
-        let info = NSTextField(wrappingLabelWithString:
-            L("Shows the output of a shell command on your desktop. You place and size it with the mouse afterwards."))
         info.textColor = .secondaryLabelColor
-        let nameLabel = label(L("Name:")), cmdLabel = label(L("Command:")), intervalLabel = label(L("Interval (s):"))
+        cmdLabel.alignment = .right
+        templatePopup.addItem(withTitle: L("Own command"))
+        if !templates.isEmpty { templatePopup.menu?.addItem(.separator()) }
+        for (i, t) in templates.enumerated() {
+            let mi = NSMenuItem(title: L(t.name), action: nil, keyEquivalent: "")
+            mi.tag = i + 1   // 0 = own command
+            templatePopup.menu?.addItem(mi)
+        }
+        templatePopup.target = self
+        templatePopup.action = #selector(templateChosen)
+        let templateLabel = label(L("Template:"))
+        let nameLabel = label(L("Name:")), intervalLabel = label(L("Interval (s):"))
         nameField.placeholderString = L("e.g. Disk")
         intervalField.stringValue = "60"
         intervalField.delegate = self
@@ -1151,6 +1174,13 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         preview.frame = box.contentView!.bounds
         preview.autoresizingMask = [.width, .height]
         box.contentView?.addSubview(preview)
+        picture.imageScaling = .scaleProportionallyDown
+        picture.frame = box.contentView!.bounds
+        picture.autoresizingMask = [.width, .height]
+        for o in [NSLayoutConstraint.Orientation.horizontal, .vertical] {   // never let a big picture resize the window
+            picture.setContentCompressionResistancePriority(.defaultLow, for: o)
+        }
+        box.contentView?.addSubview(picture)
 
         let cancel = NSButton(title: L("Cancel"), target: self, action: #selector(cancelClicked))
         cancel.keyEquivalent = "\u{1b}"
@@ -1158,21 +1188,30 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         createButton.action = #selector(createClicked)
         createButton.keyEquivalent = "\r"
 
-        let all: [NSView] = [info, nameLabel, nameField, cmdLabel, commandScroll, cmdHint,
+        let all: [NSView] = [templateLabel, templatePopup, info, nameLabel, nameField, cmdLabel, commandScroll, cmdHint,
                              intervalLabel, intervalField, tryButton, box, cancel, createButton]
         all.forEach { $0.translatesAutoresizingMaskIntoConstraints = false; v.addSubview($0) }
 
         let m: CGFloat = 20, labelW: CGFloat = 92
         NSLayoutConstraint.activate([
-            info.topAnchor.constraint(equalTo: v.topAnchor, constant: 16),
-            info.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            templateLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
+            templateLabel.widthAnchor.constraint(equalToConstant: labelW),
+            templateLabel.firstBaselineAnchor.constraint(equalTo: templatePopup.firstBaselineAnchor),
+            templatePopup.topAnchor.constraint(equalTo: v.topAnchor, constant: 18),
+            templatePopup.leadingAnchor.constraint(equalTo: nameField.leadingAnchor),
+            templatePopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
+
+            // room for two lines, so the fields below don't jump between templates
+            info.topAnchor.constraint(equalTo: templatePopup.bottomAnchor, constant: 8),
+            info.heightAnchor.constraint(greaterThanOrEqualToConstant: 32),
+            info.leadingAnchor.constraint(equalTo: nameField.leadingAnchor),
             info.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
 
             nameLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
             nameLabel.widthAnchor.constraint(equalToConstant: labelW),
             nameField.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: 8),
             nameField.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -m),
-            nameField.topAnchor.constraint(equalTo: info.bottomAnchor, constant: 16),
+            nameField.topAnchor.constraint(equalTo: info.bottomAnchor, constant: 10),
             nameLabel.firstBaselineAnchor.constraint(equalTo: nameField.firstBaselineAnchor),
 
             cmdLabel.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: m),
@@ -1229,10 +1268,47 @@ final class NewGkletPanel: NSPanel, NSWindowDelegate, NSTextFieldDelegate, NSTex
         return false
     }
 
+    @objc private func templateChosen() {
+        let i = templatePopup.selectedTag() - 1
+        choose(templates.indices.contains(i) ? templates[i] : nil)
+    }
+
+    /// Fills the fields from a template (nil = start over with an own command) and shows its output.
+    func choose(_ t: GkletTemplate?) {
+        template = t
+        nameField.stringValue = t.map { L($0.name) } ?? ""
+        commandView.string = t?.source ?? ""
+        intervalField.stringValue = JSONLiteral.number(t?.config.interval ?? (t == nil ? 60 : 10))
+        showTemplate()
+        updateButtons()
+        if t != nil { tryCommand() }
+    }
+
+    private func showTemplate() {
+        info.stringValue = template.map { L($0.summary) }
+            ?? L("Shows the output of a shell command on your desktop. You place and size it with the mouse afterwards.")
+        cmdLabel.stringValue = template?.isImage == true ? L("Picture:") : L("Command:")
+        tryCount += 1
+        picture.image = nil
+        preview.textColor = .secondaryLabelColor
+        preview.stringValue = L("Click “Try It” to see the command’s output here.")
+    }
+
     @objc private func tryCommand() {
+        tryCount += 1
+        let attempt = tryCount
+        picture.image = nil
         preview.stringValue = L("running …")
-        runShell(command, shell: shell, path: path, timeout: 10) { [weak self] out in
-            guard let self else { return }
+        if template?.isImage == true {
+            loadPicture(command, timeout: 15) { [weak self] img in
+                guard let self, attempt == self.tryCount else { return }
+                self.picture.image = img
+                self.preview.stringValue = img == nil ? L("The picture could not be loaded.") : ""
+            }
+            return
+        }
+        runShell(command, shell: shell, path: path, timeout: template?.config.timeout ?? 10) { [weak self] out in
+            guard let self, attempt == self.tryCount else { return }
             let lines = out.split(separator: "\n", omittingEmptySubsequences: false)
             let shown = lines.prefix(7).joined(separator: "\n") + (lines.count > 7 ? "\n…" : "")
             let plain = sgrRegex.stringByReplacingMatches(in: shown, range: NSRange(shown.startIndex..., in: shown), withTemplate: "")
@@ -1792,6 +1868,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let panel = NewGkletPanel(shell: shell, path: searchPath)
         guard panel.run() else { return }
         let name = panel.name, command = panel.command, interval = panel.interval
+        if let t = panel.template {
+            addGklet(from: t, name: name, source: command, interval: interval)
+            return
+        }
         // run once to size the new Gklet to its output
         runShell(command, shell: shell, path: searchPath, timeout: 10) { [weak self] out in
             self?.addGklet(name: name, command: command, interval: interval, sample: out)
@@ -1828,13 +1908,38 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "\"cornerRadius\": 10",
             "\"padding\": 10",
         ]
+        append(c) { $0.appendGklet(fields: fields) }
+    }
+
+    /// Adds a template with its own size and style, in the center of the screen.
+    func addGklet(from t: GkletTemplate, name: String, source: String, interval: Double) {
+        var c = t.config
+        c.name = name
+        if t.isImage { c.path = source } else { c.command = source }
+        c.interval = interval
+        c.anchor = Anchor.center.rawValue
+        c.x = 0
+        c.y = 0
+        let index = appConfig.gklets.count
+        append(c) { patcher in
+            guard patcher.appendGklet(object: t.object, comment: "── Gklet: \(t.name) – \(t.summary)") else { return false }
+            let values = [("name", JSONLiteral.string(name)),
+                          (t.isImage ? "path" : "command", JSONLiteral.string(source)),
+                          ("interval", JSONLiteral.number(interval)),
+                          ("anchor", "\"center\""), ("x", "0"), ("y", "0")]
+            return values.allSatisfy { patcher.setGkletValue(index: index, key: $0.0, json: $0.1) }
+        }
+    }
+
+    /// Writes a new Gklet to config.json – as text via `patch`, so comments survive – and selects it in edit mode.
+    private func append(_ c: GkletConfig, patch: (inout ConfigPatcher) -> Bool) {
         appConfig.gklets.append(c)
         let newIndex = appConfig.gklets.count - 1
         if let text = try? String(contentsOf: Paths.config, encoding: .utf8) {
             var patcher = ConfigPatcher(text)
             let decoder = JSONDecoder()
             decoder.allowsJSON5 = true
-            if patcher.appendGklet(fields: fields),
+            if patch(&patcher),
                (try? decoder.decode(AppConfig.self, from: Data(patcher.text.utf8)))?.gklets.count == appConfig.gklets.count {
                 try? patcher.text.write(to: Paths.config, atomically: true, encoding: .utf8)
             } else {
