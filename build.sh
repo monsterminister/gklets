@@ -50,7 +50,7 @@ cp -R Localization/*.lproj "$APP/Contents/Resources/"   # UI translations
 # Release: sign with the Developer ID certificate, hardened runtime and timestamp
 # (required for notarization), hand the app to release.sh and stop here.
 if [[ -n $RELEASE_DIR ]]; then
-  IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/{print $2; exit}')
+  IFS=$'\t' read -r IDENTITY IDENTITY_NAME <<< "$(./Tools/developer-id.sh)"   # hash and name of the newest one
   [[ -n $IDENTITY ]] || { echo "❌ No valid \"Developer ID Application\" certificate in the keychain"; exit 1; }
   codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
   codesign --verify --strict --verbose=2 "$APP"
@@ -58,7 +58,7 @@ if [[ -n $RELEASE_DIR ]]; then
   rm -rf "$RELEASE_DIR/Gklets.app"
   ditto "$APP" "$RELEASE_DIR/Gklets.app"
   rm -rf "$WORK"
-  echo "✅ Release build $VERSION ($BUILD) signed with: $IDENTITY"
+  echo "✅ Release build $VERSION ($BUILD) signed with: $IDENTITY_NAME"
   exit 0
 fi
 

@@ -13,7 +13,7 @@ set -e
 cd "${0:A:h}"
 PROFILE=${NOTARY_PROFILE:-gklets-notary}
 VERSION=$(cat VERSION)
-IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/{print $2; exit}')
+IFS=$'\t' read -r IDENTITY IDENTITY_NAME <<< "$(./Tools/developer-id.sh)"   # hash and name of the newest one
 [[ -n $IDENTITY ]] || { echo "❌ No valid \"Developer ID Application\" certificate in the keychain"; exit 1; }
 OUT=$(mktemp -d /tmp/gklets-release.XXXX)
 APP="$OUT/Gklets.app"
